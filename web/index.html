@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="REDLINE DAILY: habits, planner, attendance and study timer in an industrial CRT HUD & Slate interface. Local-first with optional Gmail sync.">
+  <meta name="theme-color" content="#0D1117">
+
+  <!-- iOS / PWA meta tags -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="REDLINE DAILY">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <title>REDLINE DAILY</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Google Identity Services for optional Gmail Sign-In & Drive AppData Sync -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #FFB000;
+      font-family: monospace;
+      overflow: hidden;
+    }
+    #boot-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #000000;
+      letter-spacing: 2px;
+      font-size: 14px;
+      z-index: 9999;
+    }
+    #boot-splash .sub {
+      color: #7A5A12;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div id="boot-splash">
+    <div>REDLINE DAILY // LOADING...</div>
+    <div class="sub">MOUNTING LOCAL DATABASE</div>
+  </div>
+  <script>
+    // Helper bridge for Google Identity Services OAuth2 token popup.
+    window.redlineRequestGoogleToken = function(clientId, scopes, prompt) {
+      return new Promise(function(resolve, reject) {
+        if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+          reject('GOOGLE IDENTITY SCRIPT NOT LOADED (OFFLINE OR BLOCKED)');
+          return;
+        }
+        try {
+          var client = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: scopes,
+            callback: function(resp) {
+              if (resp && resp.access_token) {
+                resolve(JSON.stringify({
+                  access_token: resp.access_token,
+                  expires_in: resp.expires_in || 3500
+                }));
+              } else {
+                reject((resp && resp.error) ? resp.error : 'SIGN IN CANCELLED');
+              }
+            },
+            error_callback: function(err) {
+              reject((err && err.type) ? err.type : 'POPUP CLOSED');
+            }
+          });
+          client.requestAccessToken({ prompt: prompt || '' });
+        } catch (e) {
+          reject(String(e));
+        }
+      });
+    };
+
+    window.redlineRevokeGoogleToken = function(token) {
+      try {
+        if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+          window.google.accounts.oauth2.revoke(token, function() {});
+        }
+      } catch (_) {}
+    };
+
+    window.addEventListener('flutter-first-frame', function() {
+      var el = document.getElementById('boot-splash');
+      if (el) el.remove();
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
