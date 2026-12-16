@@ -114,9 +114,16 @@ class _NativeGoogleAuth implements GoogleAuthClient {
           .timeout(const Duration(seconds: 20));
 
       if (tokenResp.statusCode != 200) {
-        throw GoogleAuthException(
-          'TOKEN EXCHANGE FAILED (${tokenResp.statusCode})',
-        );
+        String detail = 'HTTP ${tokenResp.statusCode}';
+        try {
+          final errMap = jsonDecode(tokenResp.body) as Map<String, dynamic>;
+          final desc =
+              (errMap['error_description'] ?? errMap['error']) as String?;
+          if (desc != null && desc.trim().isNotEmpty) {
+            detail = desc.trim().toUpperCase();
+          }
+        } catch (_) {}
+        throw GoogleAuthException('SIGN-IN FAILED: $detail');
       }
       final tokenMap = jsonDecode(tokenResp.body) as Map<String, dynamic>;
       final accessToken = tokenMap['access_token'] as String?;

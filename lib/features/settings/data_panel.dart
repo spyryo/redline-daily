@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -195,6 +194,32 @@ class _SyncPanelState extends ConsumerState<SyncPanel> {
     super.dispose();
   }
 
+  /// Accepts either a plain Client ID or a pasted Google Cloud OAuth JSON file
+  /// (`{"installed": {"client_id": ..., "client_secret": ...}}` or `web`).
+  ({String clientId, String clientSecret}) _parseCredentials() {
+    final raw = _clientId.text.trim();
+    var cid = raw;
+    var sec = _clientSecret.text.trim();
+    if (raw.startsWith('{')) {
+      try {
+        final map = jsonDecode(raw) as Map<String, dynamic>;
+        final inner =
+            (map['installed'] ?? map['web'] ?? map) as Map<String, dynamic>;
+        final parsedId = (inner['client_id'] as String?)?.trim() ?? '';
+        final parsedSec = (inner['client_secret'] as String?)?.trim() ?? '';
+        if (parsedId.isNotEmpty) {
+          cid = parsedId;
+          _clientId.text = parsedId;
+        }
+        if (parsedSec.isNotEmpty && !kIsWeb) {
+          sec = parsedSec;
+          _clientSecret.text = parsedSec;
+        }
+      } catch (_) {}
+    }
+    return (clientId: cid, clientSecret: sec);
+  }
+
   String _formatLastSync(int utcMs) {
     final d = DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true).toLocal();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -228,11 +253,22 @@ class _SyncPanelState extends ConsumerState<SyncPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          HudText(
-            statusLabel,
-            style: t.h2,
-            color: statusCol,
-            glow: GlowLevel.g1,
+          Wrap(
+            spacing: Sp.s3,
+            runSpacing: Sp.s2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              HudText(
+                statusLabel,
+                style: t.h2,
+                color: statusCol,
+                glow: GlowLevel.g1,
+              ),
+              HudButton.secondary(
+                label: _showSetup ? S.cancel : S.syncConfigToggle,
+                onPressed: () => setState(() => _showSetup = !_showSetup),
+              ),
+            ],
           ),
           const SizedBox(height: Sp.s1),
           if (st.signedIn) ...[
@@ -247,7 +283,6 @@ class _SyncPanelState extends ConsumerState<SyncPanel> {
             HudText(
               st.lastSyncUtc != null
                   ? 'LAST SYNC: ${_formatLastSync(st.lastSyncUtc!)}'
-                        '${st.remoteBytes != null ? '  //  ${formatBytes(st.remoteBytes!)}' : ''}'
                   : S.syncConnectedHint,
               style: t.caption,
             ),
@@ -271,6 +306,7 @@ class _SyncPanelState extends ConsumerState<SyncPanel> {
                       : () async {
                           if (!st.hasClientId) {
                             setState(() => _showSetup = true);
+                            return;
                           }
                           await svc.signInWithGoogle();
                         },
@@ -289,10 +325,6 @@ class _SyncPanelState extends ConsumerState<SyncPanel> {
                       : () => svc.signOut(),
                 ),
               ],
-              HudButton.secondary(
-                label: S.syncConfigToggle,
-                onPressed: () => setState(() => _showSetup = !_showSetup),
-              ),
             ],
           ),
           if (st.signedIn) ...[
@@ -342,17 +374,43 @@ class _SyncPanelState extends ConsumerState<SyncPanel> {
                     ),
                   ],
                   const SizedBox(height: Sp.s3),
-                  HudButton.secondary(
-                    label: S.save,
-                    onPressed: () async {
-                      await svc.configureClient(
-                        clientId: _clientId.text,
-                        clientSecret: _clientSecret.text,
-                      );
-                      if (context.mounted) {
-                        showHudToast(context, S.syncConfigSaved);
-                      }
-                    },
+                  Wrap(
+                    spacing: Sp.s3,
+                    runSpacing: Sp.s2,
+                    children: [
+                      HudButton(
+                        label: S.saveAndSignIn,
+                        onPressed: st.state == SyncState.syncing
+                            ? null
+                            : () async {
+                                final creds = _parseCredentials();
+                                await svc.configureClient(
+                                  clientId: creds.clientId,
+                                  clientSecret: creds.clientSecret,
+                                );
+                                if (mounted) {
+                                  setState(() => _showSetup = false);
+                                }
+                                if (creds.clientId.isNotEmpty) {
+                                  await svc.signInWithGoogle();
+                                }
+                              },
+                      ),
+                      HudButton.secondary(
+                        label: S.save,
+                        onPressed: () async {
+                          final creds = _parseCredentials();
+                          await svc.configureClient(
+                            clientId: creds.clientId,
+                            clientSecret: creds.clientSecret,
+                          );
+                          if (context.mounted) {
+                            showHudToast(context, S.syncConfigSaved);
+                            setState(() => _showSetup = false);
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

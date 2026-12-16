@@ -15,8 +15,9 @@ import 'package:redline_daily/data/sync.dart';
 import 'package:redline_daily/domain/dates.dart';
 
 class _FakeAuth implements GoogleAuthClient {
-  _FakeAuth({this.email = 'tester@gmail.com', this.name = 'Test User'});
-  final String email, name;
+  _FakeAuth();
+  final String email = 'tester@gmail.com';
+  final String name = 'Test User';
   bool revoked = false;
 
   @override
@@ -62,17 +63,17 @@ void main() {
       final opt = StorageOptimizer(db, clock, settings);
 
       final keepId = await habits.saveHabit(
-        Habit(
+        const Habit(
           name: 'Keep',
           repeat: '{"kind":"daily"}',
-          startDate: const LocalDate(2026, 12, 1),
+          startDate: LocalDate(2026, 12, 1),
         ),
       );
       final delId = await habits.saveHabit(
-        Habit(
+        const Habit(
           name: 'Deleted',
           repeat: '{"kind":"daily"}',
-          startDate: const LocalDate(2026, 12, 1),
+          startDate: LocalDate(2026, 12, 1),
         ),
       );
       await habits.deleteHabit(delId);
@@ -116,10 +117,10 @@ void main() {
       final opt = StorageOptimizer(db, clock, settings);
 
       final id = await habits.saveHabit(
-        Habit(
+        const Habit(
           name: 'Recent Delete',
           repeat: '{"kind":"daily"}',
-          startDate: const LocalDate(2026, 12, 1),
+          startDate: LocalDate(2026, 12, 1),
         ),
       );
       await habits.deleteHabit(id);
@@ -141,14 +142,14 @@ void main() {
       addTearDown(remoteDb.close);
       final remoteHabits = DriftHabitRepository(remoteDb, clock, 'phone-1');
       await remoteHabits.saveHabit(
-        Habit(
+        const Habit(
           name: 'Phone Habit',
           repeat: '{"kind":"daily"}',
-          startDate: const LocalDate(2026, 12, 10),
+          startDate: LocalDate(2026, 12, 10),
         ),
       );
       String? drivePayload = await BackupService(remoteDb, clock).exportCompactJson();
-      String? driveFileId = 'drive-file-123';
+      const driveFileId = 'drive-file-123';
 
       // Local device ("desktop") has its own habit.
       final localDb = AppDatabase.memory();
@@ -156,10 +157,10 @@ void main() {
       final localSettings = DriftSettingsRepository(localDb, clock);
       final localHabits = DriftHabitRepository(localDb, clock, 'desktop-1');
       await localHabits.saveHabit(
-        Habit(
+        const Habit(
           name: 'Desktop Habit',
           repeat: '{"kind":"daily"}',
-          startDate: const LocalDate(2026, 12, 12),
+          startDate: LocalDate(2026, 12, 12),
         ),
       );
 
@@ -168,7 +169,7 @@ void main() {
         if (req.url.path == '/drive/v3/files' && req.method == 'GET') {
           return http.Response(
             jsonEncode({
-              'files': driveFileId == null ? [] : [{'id': driveFileId}],
+              'files': [{'id': driveFileId}],
             }),
             200,
           );

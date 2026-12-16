@@ -9,9 +9,18 @@ Offline-first habit tracker, daily/weekly planner, attendance tracker, and study
 - **Planner (`03 PLAN`):** Day list/hour-block grid, Week overview, visual date/time pickers, one-tap jump to Focus Timer.
 - **Attendance (`04 ATTEND`):** Present/Absent/Excused/Holiday tracking, target % projection, calendar & weekly/monthly reports.
 - **Study Timer (`05 TIMER`):** Pomodoro with quick duration presets, Stopwatch with laps, Exam Countdowns, subject tracking.
-- **Themes (`07 CONFIG -> DISPLAY`):** `DARK` (AMOLED CRT HUD), `SLATE` (calm modern dark with rounded cards + clean body font), `LIGHT`, and `GLASS`.
-- **Compact Offline Storage:** Runs 100% offline by default (SQLite with `auto_vacuum = INCREMENTAL` + WAL limits on Desktop/Android; WASM SQLite + IndexedDB on Web). Purges deleted tombstones in offline mode and exposes live storage size + `OPTIMIZE STORAGE` in `07 CONFIG -> DATA`.
-- **Optional Gmail Sync:** Sign in with your Gmail account to privately sync across Desktop, Android, and Web via your Google Drive hidden `appDataFolder` using last-write-wins + tombstone conflict resolution.
+- **Themes (`07 CONFIG -> GENERAL`):** `DARK` (AMOLED CRT HUD), `SLATE` (calm modern dark with rounded cards + clean body font), `LIGHT`, and `GLASS`.
+- **Compact Offline Storage:** Runs 100% offline by default (SQLite with `auto_vacuum = INCREMENTAL` + WAL limits on Desktop/Android; WASM SQLite + IndexedDB on Web). All progress is saved automatically to local SQLite and persists across restarts and updates.
+- **Optional Gmail Sync:** Sign in with your Gmail account in **`07 CONFIG -> GENERAL -> SYNC`** to privately sync across Windows PC, Android, and Web via your own Google Drive hidden `appDataFolder` using last-write-wins + tombstone conflict resolution.
+- **Zero Tracking & Zero Hardcoded Keys:** No analytics, no telemetry, no crash reporters, no third-party tracking servers, and no embedded API keys or secrets.
+
+---
+
+## Downloads
+
+Grab the latest builds from the **GitHub Releases** page:
+- **Windows PC Installer:** `RedlineDaily-Setup-1.0.0.exe` (per-user installer, preserves local progress on upgrade)
+- **Android APK:** `RedlineDaily-1.0.0-android.apk` (direct sideload install)
 
 ---
 
@@ -42,12 +51,18 @@ All sync data is stored privately inside each user's own hidden Google Drive `ap
      - `http://localhost:8080` (for local testing)
      - `https://<your-github-username>.github.io` (for GitHub Pages)
    - **For Windows Desktop & Android:** Create a **Desktop app** client ID (loopback redirect `http://127.0.0.1` is supported automatically).
-5. In the app, open **`07 CONFIG → SYNC → OAUTH SETUP`**, paste your Client ID (and Desktop Client Secret on Windows/Android), tap **SAVE**, and tap **SIGN IN WITH GMAIL**.
+5. In the app, open **`07 CONFIG -> GENERAL -> SYNC -> SETUP`**, paste your Client ID (or the entire downloaded Google OAuth JSON file), and tap **`SAVE & SIGN IN`**.
    - Alternatively, bake them in at build time:
      ```powershell
      flutter build web --release --dart-define=GOOGLE_WEB_CLIENT_ID=<web-client-id>
      flutter build windows --release --dart-define=GOOGLE_DESKTOP_CLIENT_ID=<desktop-id> --dart-define=GOOGLE_DESKTOP_CLIENT_SECRET=<desktop-secret>
      ```
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE).
 
 ---
 

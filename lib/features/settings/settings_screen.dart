@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/settings.dart';
 import '../../l10n/strings.dart';
@@ -14,9 +13,13 @@ import 'data_panel.dart';
 import 'display_preview.dart';
 import 'more_panels.dart';
 
+enum _SettingsTab { general, tracking, alerts, more }
+
 /// One searchable block of the settings screen.
 class _Section {
-  const _Section(this.keywords, this.build);
+  const _Section(this.tab, this.keywords, this.build);
+
+  final _SettingsTab tab;
 
   /// Upper-case words the search matches (titles, row labels, synonyms).
   final List<String> keywords;
@@ -25,8 +28,8 @@ class _Section {
   bool matches(String q) => keywords.any((k) => k.contains(q));
 }
 
-/// Settings: every category, with a search filter on top. Changes apply
-/// live; DISPLAY shows a live preview of both themes.
+/// Settings: clean 4-tab layout with Gmail Sync, Theme, and Sound right up
+/// front, plus instant search across every option.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -37,6 +40,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final _search = TextEditingController();
   String _q = '';
+  _SettingsTab _tab = _SettingsTab.general;
 
   @override
   void dispose() {
@@ -75,23 +79,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     final sections = <_Section>[
+      // ---- GENERAL: Gmail Sync, Appearance, Sound ----
       _Section(
+        _SettingsTab.general,
+        [S.sync, 'GOOGLE', 'GMAIL', 'DRIVE', 'LOGIN', 'OAUTH', 'ACCOUNT'],
+        (i) => SyncPanel(staggerIndex: i),
+      ),
+      _Section(
+        _SettingsTab.general,
         [
           S.display,
           S.themeLabel,
-          S.crtIntensity,
-          S.reducedMotion,
-          'SHAKE',
-          'CRT',
           'THEME',
           'DARK',
           'GLASS',
-          'SKY',
           'SLATE',
           'READABLE',
           'FONT',
           'LIGHT',
-          'MOTION',
           S.preview,
         ],
         (i) => HudPanel(
@@ -116,6 +121,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               row(
+                S.cleanFont,
+                HudToggle(
+                  value: s.cleanFont || s.theme == ThemePref.slate,
+                  semanticLabel: S.cleanFont,
+                  onChanged: (v) => s.cleanFont = v,
+                ),
+                hint: S.cleanFontHint,
+              ),
+              const SizedBox(height: Sp.s2),
+              const DisplayPreview(),
+            ],
+          ),
+        ),
+      ),
+      _Section(
+        _SettingsTab.general,
+        [S.audio, 'SOUND', 'VOLUME'],
+        (i) => AudioPanel(staggerIndex: i),
+      ),
+
+      // ---- TRACKING: Habits & Attendance ----
+      _Section(
+        _SettingsTab.tracking,
+        [S.habitsCat, 'WEEK', 'BACKFILL', 'HABIT'],
+        (i) => HabitsSettingsPanel(staggerIndex: i),
+      ),
+      _Section(
+        _SettingsTab.tracking,
+        [S.attendanceCat, 'TARGET', 'OFF DAYS', 'ATTENDANCE'],
+        (i) => AttendanceSettingsPanel(staggerIndex: i),
+      ),
+
+      // ---- ALERTS: Notifications ----
+      _Section(
+        _SettingsTab.alerts,
+        [
+          S.notifications,
+          S.notifyHabits,
+          S.notifyTasks,
+          S.notifyTimer,
+          S.notifySummary,
+          S.notifyNudge,
+          'REMINDER',
+          'ALERT',
+        ],
+        (i) => NotificationsPanel(staggerIndex: i),
+      ),
+
+      // ---- DATA & MORE: Backup, Effects, Reset, About ----
+      _Section(
+        _SettingsTab.more,
+        [
+          S.data,
+          S.exportData,
+          S.importData,
+          S.optimizeStorage,
+          'BACKUP',
+          'STORAGE',
+          'OFFLINE',
+          'COMPACT',
+          'JSON',
+        ],
+        (i) => DataPanel(staggerIndex: i),
+      ),
+      _Section(
+        _SettingsTab.more,
+        [S.settingsEffects, S.crtIntensity, S.reducedMotion, 'SHAKE', 'CRT', 'MOTION'],
+        (i) => HudPanel(
+          title: S.settingsEffects,
+          staggerIndex: i,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(
                 S.crtIntensity,
                 HudSegmented<CrtIntensity>(
                   options: const {
@@ -135,15 +214,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: c.primaryHot,
                 ),
               row(
-                S.cleanFont,
-                HudToggle(
-                  value: s.cleanFont || s.theme == ThemePref.slate,
-                  semanticLabel: S.cleanFont,
-                  onChanged: (v) => s.cleanFont = v,
-                ),
-                hint: S.cleanFontHint,
-              ),
-              row(
                 S.reducedMotion,
                 HudToggle(
                   value: s.reducedMotion,
@@ -153,94 +223,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 hint: S.reducedMotionHint,
               ),
               const ShakeRow(),
-              const SizedBox(height: Sp.s3),
-              const DisplayPreview(),
             ],
           ),
         ),
       ),
-      _Section([
-        S.audio,
-        'SOUND',
-        'VOLUME',
-      ], (i) => AudioPanel(staggerIndex: i)),
-      _Section([
-        S.notifications,
-        S.notifyHabits,
-        S.notifyTasks,
-        S.notifyTimer,
-        S.notifySummary,
-        S.notifyNudge,
-        'REMINDER',
-        'ALERT',
-      ], (i) => NotificationsPanel(staggerIndex: i)),
-      _Section([
-        S.habitsCat,
-        'WEEK',
-        'BACKFILL',
-        'HABIT',
-      ], (i) => HabitsSettingsPanel(staggerIndex: i)),
-      _Section([
-        S.attendanceCat,
-        'TARGET',
-        'OFF DAYS',
-        'ATTENDANCE',
-      ], (i) => AttendanceSettingsPanel(staggerIndex: i)),
-      _Section([
-        S.data,
-        S.exportData,
-        S.importData,
-        S.optimizeStorage,
-        'BACKUP',
-        'STORAGE',
-        'OFFLINE',
-        'COMPACT',
-        'JSON',
-      ], (i) => DataPanel(staggerIndex: i)),
-      _Section([
-        S.sync,
-        'GOOGLE',
-        'GMAIL',
-        'DRIVE',
-        'LOGIN',
-        'OAUTH',
-      ], (i) => SyncPanel(staggerIndex: i)),
-      _Section([
-        S.reset,
-        S.resetSettings,
-        S.wipeData,
-        'DELETE',
-        'DEFAULT',
-      ], (i) => ResetPanel(staggerIndex: i)),
       _Section(
-        [S.showcaseTitle],
-        (i) => HudPanel(
-          title: S.showcaseTitle,
-          staggerIndex: i,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: HudButton.secondary(
-              label: S.showcaseTitle,
-              onPressed: () => context.go('/settings/showcase'),
-            ),
-          ),
-        ),
+        _SettingsTab.more,
+        [S.reset, S.resetSettings, S.wipeData, 'DELETE', 'DEFAULT'],
+        (i) => ResetPanel(staggerIndex: i),
       ),
-      _Section([
-        S.about,
-        S.appName,
-        'VERSION',
-      ], (i) => AboutPanel(staggerIndex: i)),
+      _Section(
+        _SettingsTab.more,
+        [S.about, S.appName, 'VERSION'],
+        (i) => AboutPanel(staggerIndex: i),
+      ),
     ];
+
     final q = _q.trim().toUpperCase();
     final shown = q.isEmpty
-        ? sections
+        ? sections.where((x) => x.tab == _tab).toList()
         : sections.where((x) => x.matches(q)).toList();
 
     return ListView(
       key: const PageStorageKey('settings'),
       padding: EdgeInsets.all(compact ? Sp.s3 : Sp.s5),
       children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: HudSegmented<_SettingsTab>(
+            options: const {
+              _SettingsTab.general: S.settingsTabGeneral,
+              _SettingsTab.tracking: S.settingsTabTracking,
+              _SettingsTab.alerts: S.settingsTabAlerts,
+              _SettingsTab.more: S.settingsTabMore,
+            },
+            selected: _tab,
+            onChanged: (v) => setState(() {
+              _tab = v;
+              if (_q.isNotEmpty) {
+                _search.clear();
+                _q = '';
+              }
+            }),
+          ),
+        ),
+        SizedBox(height: gap),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [

@@ -68,16 +68,19 @@ class TodayHero extends StatelessWidget {
     double ring,
     Duration dur,
   ) {
-    return CustomPaint(
-      painter: ChamferFramePainter(
-        fill: c.surface,
-        frame: clear ? c.live : c.primary,
-        frameWidth: Stroke.heavy,
-        cut: Chamfer.l,
-        corners: Corners.signature,
-        glow: effectiveGlow(context, GlowLevel.g1),
-      ),
-      child: Padding(
+    return CompletionFlash(
+      done: clear,
+      color: c.live,
+      child: CustomPaint(
+        painter: ChamferFramePainter(
+          fill: c.surface,
+          frame: clear ? c.live : c.primary,
+          frameWidth: Stroke.heavy,
+          cut: Chamfer.l,
+          corners: Corners.signature,
+          glow: effectiveGlow(context, GlowLevel.g1),
+        ),
+        child: Padding(
         padding: const EdgeInsets.all(Sp.s4),
         child: Row(
           children: [
@@ -158,6 +161,7 @@ class TodayHero extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }

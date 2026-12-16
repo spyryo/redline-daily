@@ -5,8 +5,9 @@ import 'package:flutter/widgets.dart';
 import '../../theme/glow.dart';
 import '../../theme/typography.dart';
 
-/// Circular progress made of 60 short radial ticks (spec 16.6). The leading
-/// tick flickers while running.
+/// Circular progress made of 60 short radial ticks (spec 16.6). While running,
+/// the leading tick sparks, a subtle radial beam orbits, and the inner octagon
+/// breathes with a soft ambient glow.
 class SegmentRing extends StatelessWidget {
   const SegmentRing({
     super.key,
@@ -16,6 +17,8 @@ class SegmentRing extends StatelessWidget {
     required this.flicker,
     required this.child,
     this.size = 300,
+    this.running = false,
+    this.pulse = 0.0,
   });
 
   final double progress;
@@ -25,6 +28,10 @@ class SegmentRing extends StatelessWidget {
   final double flicker;
   final Widget child;
   final double size;
+  final bool running;
+
+  /// Continuous 0..1 animation phase while running (drives orbit & breath).
+  final double pulse;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
@@ -36,6 +43,8 @@ class SegmentRing extends StatelessWidget {
         off,
         flicker,
         effectiveGlow(context, GlowLevel.g2),
+        running,
+        pulse,
       ),
       child: Center(child: child),
     ),
@@ -43,10 +52,19 @@ class SegmentRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.p, this.color, this.off, this.flicker, this.glow);
-  final double p, flicker;
+  _RingPainter(
+    this.p,
+    this.color,
+    this.off,
+    this.flicker,
+    this.glow,
+    this.running,
+    this.pulse,
+  );
+  final double p, flicker, pulse;
   final Color color, off;
   final GlowLevel glow;
+  final bool running;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -54,6 +72,25 @@ class _RingPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final r = size.width / 2;
     final filled = (p * n).floor();
+    final breath = running ? (0.5 + 0.5 * math.sin(pulse * math.pi * 2)) : 0.0;
+
+    // Subtle orbiting scanner trail while timer is running.
+    if (running) {
+      final sweepAngle = -math.pi / 2 + pulse * math.pi * 2;
+      final scanRect = Rect.fromCircle(center: c, radius: r - 12);
+      canvas.drawArc(
+        scanRect,
+        sweepAngle - 0.55,
+        0.55,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 14
+          ..color = color.withValues(alpha: 0.08 + 0.06 * breath)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+      );
+    }
+
     final on = Paint()
       ..color = color
       ..strokeWidth = 4
@@ -61,7 +98,10 @@ class _RingPainter extends CustomPainter {
     final halo = glow == GlowLevel.none
         ? null
         : (Paint()
-            ..color = color.withValues(alpha: kGlowSpec[glow]!.$2)
+            ..color = color.withValues(
+              alpha: (kGlowSpec[glow]!.$2 + (running ? 0.08 * breath : 0))
+                  .clamp(0.0, 1.0),
+            )
             ..strokeWidth = 6
             ..maskFilter = MaskFilter.blur(
               BlurStyle.normal,
@@ -75,46 +115,66 @@ class _RingPainter extends CustomPainter {
       final dir = Offset(math.cos(a), math.sin(a));
       final major = i % 5 == 0;
       final inner = r - (major ? 22 : 16);
-      final outer = r - 4;
+      final isLead = i == filled && p > 0 && p < 1;
+      final outer = r - (isLead && running ? 1 : 4);
       final p1 = c + dir * inner, p2 = c + dir * outer;
       if (i < filled) {
         if (halo != null) canvas.drawLine(p1, p2, halo);
         canvas.drawLine(p1, p2, on);
-      } else if (i == filled && p > 0 && p < 1) {
+      } else if (isLead) {
+        if (halo != null && running) {
+          canvas.drawLine(p1, p2, halo);
+        }
         canvas.drawLine(
           p1,
           p2,
           Paint()
-            ..color = color.withValues(alpha: 0.35 + 0.65 * flicker)
-            ..strokeWidth = 4,
+            ..color = color.withValues(alpha: 0.4 + 0.6 * flicker)
+            ..strokeWidth = running ? 5 : 4,
         );
       } else {
         canvas.drawLine(p1, p2, dim);
       }
     }
     // Faceted inner ring (an octagon: circles are polygons, spec 17.1).
-    final ir = r - 34;
+    final ir = r - 34 + (running ? breath * 2.0 : 0.0);
     final path = Path();
+    final rotOffset = running ? pulse * (math.pi / 4) : 0.0;
     for (var i = 0; i <= 8; i++) {
-      final a = -math.pi / 2 + i * math.pi / 4 + math.pi / 8;
+      final a = -math.pi / 2 + i * math.pi / 4 + math.pi / 8 + rotOffset;
       final pt = c + Offset(math.cos(a), math.sin(a)) * ir;
       i == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+    }
+    if (running) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..color = color.withValues(alpha: 0.14 + 0.14 * breath)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
     }
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = off,
+        ..strokeWidth = running ? 1.5 : 1
+        ..color = running ? color.withValues(alpha: 0.35 + 0.25 * breath) : off,
     );
   }
 
   @override
   bool shouldRepaint(_RingPainter o) =>
-      o.p != p || o.color != color || o.flicker != flicker || o.glow != glow;
+      o.p != p ||
+      o.color != color ||
+      o.flicker != flicker ||
+      o.glow != glow ||
+      o.running != running ||
+      o.pulse != pulse;
 }
 
-/// Pomodoro round markers: filled diamonds for finished rounds.
+/// Pomodoro round markers: filled diamonds for finished rounds with pop scale.
 class RoundDots extends StatelessWidget {
   const RoundDots({
     super.key,
@@ -133,9 +193,14 @@ class RoundDots extends StatelessWidget {
       for (var i = 0; i < total; i++)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: CustomPaint(
-            size: const Size.square(12),
-            painter: _Diamond(i < done ? color : off, i < done),
+          child: AnimatedScale(
+            scale: i < done ? 1.15 : 1.0,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutBack,
+            child: CustomPaint(
+              size: const Size.square(12),
+              painter: _Diamond(i < done ? color : off, i < done),
+            ),
           ),
         ),
     ],

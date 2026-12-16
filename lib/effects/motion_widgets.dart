@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/crt_settings.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
+import '../theme/typography.dart';
 
 bool _reduced(BuildContext context) =>
     HudEffects.of(context).reducedMotion ||
@@ -96,7 +98,7 @@ class _CompletionFlashState extends State<CompletionFlash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _a = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 320),
+    duration: const Duration(milliseconds: 480),
   );
 
   @override
@@ -117,9 +119,14 @@ class _CompletionFlashState extends State<CompletionFlash>
     child: widget.child,
     builder: (context, child) {
       if (!_a.isAnimating) return child!;
-      return CustomPaint(
-        foregroundPainter: _FlashPainter(widget.color, _a.value),
-        child: child,
+      final v = _a.value;
+      final pop = 1.0 + 0.022 * math.sin(v * math.pi) * (1 - v * 0.4);
+      return Transform.scale(
+        scale: pop,
+        child: CustomPaint(
+          foregroundPainter: _FlashPainter(widget.color, v),
+          child: child,
+        ),
       );
     },
   );
@@ -134,19 +141,19 @@ class _FlashPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
     // Sweep band, fast then slowing.
-    final x = Curves.easeOutCubic.transform(t) * (size.width + 120) - 60;
-    final fade = 1 - t;
+    final x = Curves.easeOutCubic.transform(t) * (size.width + 140) - 70;
+    final fade = (1 - t).clamp(0.0, 1.0);
     canvas.drawRect(
       r,
       Paint()
         ..shader = LinearGradient(
           colors: [
             color.withValues(alpha: 0),
-            color.withValues(alpha: 0.35 * fade),
+            color.withValues(alpha: 0.38 * fade),
             color.withValues(alpha: 0),
           ],
           stops: const [0, 0.5, 1],
-        ).createShader(Rect.fromLTWH(x - 60, 0, 120, size.height)),
+        ).createShader(Rect.fromLTWH(x - 70, 0, 140, size.height)),
     );
     // Edge flash.
     canvas.drawRect(
@@ -157,10 +164,184 @@ class _FlashPainter extends CustomPainter {
         ..color = color.withValues(alpha: 0.9 * fade)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, 12 * fade + 0.1),
     );
+    // Crisp spark burst near the completion side.
+    final origin = Offset(size.width * 0.85, size.height * 0.5);
+    final spread = Curves.easeOutCubic.transform(t) * 34;
+    final sparkPaint = Paint()
+      ..color = color.withValues(alpha: 0.95 * fade)
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.square;
+    for (var i = 0; i < 8; i++) {
+      final angle = i * (math.pi * 2 / 8) + 0.35;
+      final dir = Offset(math.cos(angle), math.sin(angle));
+      final p1 = origin + dir * (spread * 0.45);
+      final p2 = origin + dir * (spread + 4 * fade);
+      canvas.drawLine(p1, p2, sparkPaint);
+    }
   }
 
   @override
   bool shouldRepaint(_FlashPainter o) => o.t != t || o.color != color;
+}
+
+/// Celebratory radial shockwave + spark burst + optional HUD banner pop.
+/// Triggers whenever [triggerCount] increases. Respects reduced motion.
+class CelebrationBurst extends StatefulWidget {
+  const CelebrationBurst({
+    super.key,
+    required this.triggerCount,
+    required this.color,
+    required this.child,
+    this.label,
+  });
+
+  final int triggerCount;
+  final Color color;
+  final Widget child;
+  final String? label;
+
+  @override
+  State<CelebrationBurst> createState() => _CelebrationBurstState();
+}
+
+class _CelebrationBurstState extends State<CelebrationBurst>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void didUpdateWidget(CelebrationBurst old) {
+    super.didUpdateWidget(old);
+    if (widget.triggerCount > old.triggerCount && !_reduced(context)) {
+      _a.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = HudType.of(context);
+    final c = HudColors.of(context);
+    return AnimatedBuilder(
+      animation: _a,
+      child: widget.child,
+      builder: (context, child) {
+        if (!_a.isAnimating) return child!;
+        final v = _a.value;
+        final labelOpacity = v < 0.15
+            ? (v / 0.15)
+            : (v > 0.72 ? (1 - (v - 0.72) / 0.28).clamp(0.0, 1.0) : 1.0);
+        final labelScale = v < 0.25
+            ? Curves.easeOutBack.transform((v / 0.25).clamp(0.0, 1.0))
+            : 1.0;
+        return Stack(
+          alignment: Alignment.center,
+          clipBehavior: Clip.none,
+          children: [
+            CustomPaint(
+              foregroundPainter: _BurstPainter(widget.color, v),
+              child: child,
+            ),
+            if (widget.label != null && widget.label!.isNotEmpty)
+              IgnorePointer(
+                child: Opacity(
+                  opacity: labelOpacity,
+                  child: Transform.scale(
+                    scale: labelScale,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: Sp.s4,
+                        vertical: Sp.s2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.bg.withValues(alpha: 0.92),
+                        border: Border.all(
+                          color: widget.color,
+                          width: Stroke.heavy,
+                        ),
+                      ),
+                      child: Text(
+                        widget.label!,
+                        style: t.h2.style.copyWith(color: widget.color),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _BurstPainter extends CustomPainter {
+  _BurstPainter(this.color, this.t);
+  final Color color;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final maxR = math.min(size.width, size.height) * 0.58;
+    final ease = Curves.easeOutCubic.transform(t);
+    final fade = (1 - t).clamp(0.0, 1.0);
+
+    // Outer expanding shockwave ring.
+    canvas.drawCircle(
+      center,
+      maxR * (0.35 + 0.72 * ease),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5 * fade + 0.5
+        ..color = color.withValues(alpha: 0.75 * fade)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 8 * fade + 0.1),
+    );
+
+    // Secondary octagonal shockwave.
+    final octR = maxR * (0.2 + 0.65 * Curves.easeOutQuart.transform(t));
+    final oct = Path();
+    for (var i = 0; i <= 8; i++) {
+      final a = -math.pi / 2 + i * math.pi / 4 + t * 0.35;
+      final pt = center + Offset(math.cos(a), math.sin(a)) * octR;
+      i == 0 ? oct.moveTo(pt.dx, pt.dy) : oct.lineTo(pt.dx, pt.dy);
+    }
+    canvas.drawPath(
+      oct,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0 * fade + 0.5
+        ..color = color.withValues(alpha: 0.55 * fade),
+    );
+
+    // 16 radial geometric sparks.
+    const count = 16;
+    final sparkPaint = Paint()
+      ..color = color.withValues(alpha: 0.95 * fade)
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.square;
+    for (var i = 0; i < count; i++) {
+      final a = i * (math.pi * 2 / count) + (i.isEven ? 0.0 : 0.08);
+      final dir = Offset(math.cos(a), math.sin(a));
+      final dist = maxR * (0.28 + (i.isEven ? 0.78 : 0.58) * ease);
+      final len = (i.isEven ? 16.0 : 10.0) * fade + 2.0;
+      canvas.drawLine(
+        center + dir * (dist - len),
+        center + dir * dist,
+        sparkPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BurstPainter o) => o.t != t || o.color != color;
 }
 
 /// Slow breathing for live status lamps (idle motion, spec 15.7).

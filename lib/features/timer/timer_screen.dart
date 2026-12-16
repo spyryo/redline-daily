@@ -55,6 +55,9 @@ class _TimerScreenState extends ConsumerState<TimerScreen> {
       : TimerTab.pomodoro;
   StreamSubscription<TimerEvent>? _events;
   bool _flash = false;
+  int _celebrateCount = 0;
+  String? _celebrateLabel;
+  bool _celebrateInfo = false;
 
   @override
   void initState() {
@@ -75,15 +78,30 @@ class _TimerScreenState extends ConsumerState<TimerScreen> {
     if (!mounted) return;
     switch (e) {
       case TimerEvent.focusDone:
-        setState(() => _flash = true);
+        setState(() {
+          _flash = true;
+          _celebrateCount++;
+          _celebrateLabel = S.focusComplete;
+          _celebrateInfo = false;
+        });
         Shaker.handle(context)();
         showHudToast(context, S.focusComplete);
-        Future<void>.delayed(const Duration(milliseconds: 600), () {
+        Future<void>.delayed(const Duration(milliseconds: 650), () {
           if (mounted) setState(() => _flash = false);
         });
       case TimerEvent.breakDone:
+        setState(() {
+          _celebrateCount++;
+          _celebrateLabel = S.breakOver;
+          _celebrateInfo = true;
+        });
         showHudToast(context, S.breakOver);
       case TimerEvent.sessionSaved:
+        setState(() {
+          _celebrateCount++;
+          _celebrateLabel = S.sessionSaved;
+          _celebrateInfo = false;
+        });
         showHudToast(context, S.sessionSaved);
     }
   }
@@ -155,7 +173,12 @@ class _TimerScreenState extends ConsumerState<TimerScreen> {
     if (_tab == TimerTab.countdown) {
       content = const CountdownView();
     } else {
-      final main = _TimerMain(flash: _flash);
+      final main = _TimerMain(
+        flash: _flash,
+        celebrateCount: _celebrateCount,
+        celebrateLabel: _celebrateLabel,
+        celebrateInfo: _celebrateInfo,
+      );
       const side = _TodayPanel();
       content = wide
           ? Row(
@@ -214,8 +237,16 @@ class _TimerScreenState extends ConsumerState<TimerScreen> {
 
 /// Ring, digits, the big button and subject chips.
 class _TimerMain extends ConsumerStatefulWidget {
-  const _TimerMain({required this.flash});
+  const _TimerMain({
+    required this.flash,
+    required this.celebrateCount,
+    this.celebrateLabel,
+    this.celebrateInfo = false,
+  });
   final bool flash;
+  final int celebrateCount;
+  final String? celebrateLabel;
+  final bool celebrateInfo;
 
   @override
   ConsumerState<_TimerMain> createState() => _TimerMainState();
@@ -223,10 +254,10 @@ class _TimerMain extends ConsumerStatefulWidget {
 
 class _TimerMainState extends ConsumerState<_TimerMain>
     with SingleTickerProviderStateMixin {
-  // Redraws the digits and flicker; the time itself comes from timestamps.
+  // Drives the smooth orbiting scanner, breathing glow, and digit flicker.
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 1),
+    duration: const Duration(seconds: 4),
   );
 
   @override
@@ -288,49 +319,56 @@ class _TimerMainState extends ConsumerState<_TimerMain>
         final flick = s.running && !reduced
             ? 0.92 + 0.08 * ((_anim.value * 7) % 1)
             : 1.0;
-        return CompletionFlash(
-          done: widget.flash,
-          color: c.live,
-          child: SegmentRing(
-            size: compact ? 260 : 320,
-            progress: s.progress(now, cfg),
-            color: accent,
-            off: c.dim.withValues(alpha: 0.45),
-            flicker: s.running && !reduced ? (_anim.value * 3) % 1 : 1,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                HudText(
-                  phaseLabel(s, cfg),
-                  style: t.label,
-                  color: isBreak ? c.info : c.title,
-                  glow: GlowLevel.g2,
-                ),
-                const SizedBox(height: Sp.s1),
-                Opacity(
-                  opacity: flick,
-                  child: Glow(
-                    level: s.running ? GlowLevel.g3 : GlowLevel.g2,
-                    child: Text(
-                      text,
-                      style: bigDigits(
-                        t,
-                        compact,
-                      ).copyWith(color: s.running ? accent : c.primary),
+        return CelebrationBurst(
+          triggerCount: widget.celebrateCount,
+          color: widget.celebrateInfo ? c.info : c.live,
+          label: widget.celebrateLabel,
+          child: CompletionFlash(
+            done: widget.flash,
+            color: c.live,
+            child: SegmentRing(
+              size: compact ? 260 : 320,
+              progress: s.progress(now, cfg),
+              color: accent,
+              off: c.dim.withValues(alpha: 0.45),
+              flicker: s.running && !reduced ? (_anim.value * 12) % 1 : 1,
+              running: s.running && !reduced,
+              pulse: _anim.value,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HudText(
+                    phaseLabel(s, cfg),
+                    style: t.label,
+                    color: isBreak ? c.info : c.title,
+                    glow: GlowLevel.g2,
+                  ),
+                  const SizedBox(height: Sp.s1),
+                  Opacity(
+                    opacity: flick,
+                    child: Glow(
+                      level: s.running ? GlowLevel.g3 : GlowLevel.g2,
+                      child: Text(
+                        text,
+                        style: bigDigits(
+                          t,
+                          compact,
+                        ).copyWith(color: s.running ? accent : c.primary),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: Sp.s2),
-                if (s.mode == TimerMode.pomodoro)
-                  RoundDots(
-                    total: cfg.cyclesBeforeLong,
-                    done: s.phase == Phase.focus ? s.cycle - 1 : s.cycle,
-                    color: c.live,
-                    off: c.dim,
-                  )
-                else
-                  HudText(S.laps(s.laps.length), style: t.caption),
-              ],
+                  const SizedBox(height: Sp.s2),
+                  if (s.mode == TimerMode.pomodoro)
+                    RoundDots(
+                      total: cfg.cyclesBeforeLong,
+                      done: s.phase == Phase.focus ? s.cycle - 1 : s.cycle,
+                      color: c.live,
+                      off: c.dim,
+                    )
+                  else
+                    HudText(S.laps(s.laps.length), style: t.caption),
+                ],
+              ),
             ),
           ),
         );

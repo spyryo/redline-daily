@@ -62,7 +62,7 @@ abstract final class S {
       'THOSE SHAPES ARE DRAWN IN CODE.';
 
   // ---- Stage 2: shell ----
-  static const version = 'v0.2.0';
+  static const version = 'v1.0.0';
   static const localOnly = 'LOCAL ONLY';
   static const navDash = 'DASH';
   static const navHabits = 'HABITS';
@@ -475,26 +475,34 @@ abstract final class S {
   static const swipeDoneHint = 'SWIPE RIGHT TO COMPLETE';
 
   // Phase 2: Web, Gmail Sync, and Compact Offline Storage
-  static const signInGmail = 'SIGN IN WITH GMAIL';
-  static const signOutSync = 'SIGN OUT (OFFLINE)';
+  static const signInGmail = 'GMAIL SIGN IN';
+  static const saveAndSignIn = 'SAVE & SIGN IN';
+  static const signOutSync = 'SIGN OUT';
   static const syncNow = 'SYNC NOW';
   static const syncAuto = 'AUTO-SYNC';
-  static const syncAutoHint = 'KEEP DESKTOP, PHONE & WEB IN SYNC AUTOMATICALLY.';
-  static const syncSynced = 'SYNCED';
+  static const syncAutoHint = 'SYNC AUTOMATICALLY ACROSS PC, PHONE & WEB.';
+  static const syncSynced = 'CONNECTED';
   static const syncSyncing = 'SYNCING...';
-  static const syncError = 'SYNC ERROR';
+  static const syncError = 'SYNC ISSUE';
   static const syncOfflineHint =
-      'OFFLINE MODE ACTIVE. DATA STAYS COMPACT ON THIS DEVICE ONLY.';
+      'SIGN IN WITH GMAIL TO SYNC PROGRESS ACROSS PC AND PHONE. OFFLINE BY DEFAULT.';
   static const syncConnectedHint =
-      'SYNCED PRIVATELY VIA YOUR GOOGLE DRIVE APP DATA FOLDER.';
-  static const syncConfigToggle = 'OAUTH SETUP';
-  static const syncClientId = 'GOOGLE OAUTH CLIENT ID';
-  static const syncClientIdHint = 'xxxxx.apps.googleusercontent.com';
-  static const syncClientSecret = 'CLIENT SECRET (DESKTOP ONLY)';
-  static const syncClientSecretHint = 'OPTIONAL ON WEB';
-  static const syncConfigSaved = 'OAUTH CONFIG SAVED';
+      'SYNCED PRIVATELY IN YOUR GOOGLE DRIVE APP DATA.';
+  static const syncConfigToggle = 'SETUP';
+  static const syncClientId = 'CLIENT ID OR CREDENTIALS JSON';
+  static const syncClientIdHint = 'Paste Client ID or downloaded Google JSON';
+  static const syncClientSecret = 'CLIENT SECRET (OPTIONAL)';
+  static const syncClientSecretHint = 'Auto-filled if you paste JSON above';
+  static const syncConfigSaved = 'SYNC SETUP SAVED';
   static const syncSetupGuide =
-      'CREATE A FREE GOOGLE CLOUD OAUTH CLIENT (DRIVE APPDATA SCOPE) AND PASTE ITS ID HERE, OR PASS --dart-define=GOOGLE_WEB_CLIENT_ID ON BUILD.';
+      '1. GOOGLE CLOUD CONSOLE -> ENABLE GOOGLE DRIVE API\n'
+      '2. CREDENTIALS -> CREATE OAUTH CLIENT ID (DESKTOP APP)\n'
+      '3. PASTE THE CLIENT ID OR DOWNLOADED JSON BELOW.';
+  static const settingsTabGeneral = 'GENERAL';
+  static const settingsTabTracking = 'TRACKING';
+  static const settingsTabAlerts = 'ALERTS';
+  static const settingsTabMore = 'MORE';
+  static const settingsEffects = 'EFFECTS';
   static const optimizeStorage = 'OPTIMIZE STORAGE';
   static String storageCompactDone(int removed, String freed) =>
       'COMPACTED: $removed OLD RECORDS PURGED ($freed FREED)';
