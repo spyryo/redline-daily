@@ -15,7 +15,7 @@ val keyProps = Properties().apply {
 
 android {
     namespace = "com.redline.redline_daily"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
