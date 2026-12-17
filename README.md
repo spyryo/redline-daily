@@ -2,6 +2,10 @@
 
 Offline-first habit tracker, daily/weekly planner, attendance tracker, and study timer across **Windows Desktop**, **Android**, and **Web (GitHub Pages)** — with optional **Gmail login + private Google Drive sync**.
 
+[![Watch the 30-second tour of REDLINE DAILY](docs/media/redline-daily-tour-poster.jpg)](docs/media/redline-daily-tour.mp4)
+
+*Click the image to watch the 30-second tour (GLASS theme).*
+
 ---
 
 ## Features
