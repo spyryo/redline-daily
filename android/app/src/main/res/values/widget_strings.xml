@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_open">OPEN THE APP ONCE</string>
+    <string name="widget_today">TODAY</string>
+    <string name="widget_start">START FOCUS</string>
+    <string name="widget_rank_name">Rank</string>
+    <string name="widget_rank_about">Your rank, level and streak</string>
+    <string name="widget_target_name">Daily target</string>
+    <string name="widget_target_about">How many of today\'s habits are done</string>
+    <string name="widget_mini_name">Mini Redline</string>
+    <string name="widget_mini_about">Tick habits and start a focus session</string>
+</resources>

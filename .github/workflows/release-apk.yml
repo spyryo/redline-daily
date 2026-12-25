@@ -1,0 +1,135 @@
+name: Android APK
+
+# Tag v*: build, check, and attach the APK to that release.
+# Run by hand on any branch: build and check only; download the artifact.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # The same key every time, or Android refuses the update and people
+      # would have to uninstall (and lose their data) to get it.
+      - name: Load the release key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Release key secrets are missing. Refusing to build an APK that could never be updated."
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.p12"
+          {
+            echo "storePassword=$PASSWORD"
+            echo "keyPassword=$PASSWORD"
+            echo "keyAlias=redline"
+            echo "storeFile=$RUNNER_TEMP/release.p12"
+          } > android/key.properties
+
+      - run: flutter build apk --release
+
+      - name: Check the signature and name the file
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          SIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$SIGNER" verify --print-certs "$APK" | tee certs.txt
+          grep -q "CN=Redline Daily" certs.txt
+          VER=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          mkdir out && cp "$APK" "out/RedlineDaily-${VER}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: out/*.apk
+
+      - name: Remove the key
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/release.p12"
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: apk
+      - run: flutter pub get
+      - name: Build the widget test
+        run: |
+          flutter build apk --debug --config-only
+          # One Gradle run, so app and test are signed with the same key.
+          cd android && ./gradlew app:assembleDebug app:assembleDebugAndroidTest -Ptarget-platform=android-x64
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: bash tool/emulator_check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screens
+          path: shots
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: apk
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" apk/*.apk --clobber
+          else
+            gh release create "$TAG" apk/*.apk --title "REDLINE DAILY $TAG" --generate-notes
+          fi
