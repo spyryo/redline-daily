@@ -10,6 +10,7 @@ import 'package:redline_daily/data/db/database.dart';
 import 'package:redline_daily/data/db/db_backup.dart';
 import 'package:redline_daily/data/drift_repositories.dart';
 import 'package:redline_daily/data/models.dart';
+import 'package:redline_daily/data/plan_imports.dart';
 import 'package:redline_daily/domain/dates.dart';
 
 /// `fixtures/v1_0_0.sqlite` was written by the released v1.0.0 code: two
@@ -67,6 +68,14 @@ void main() {
     await s.attach(DriftSettingsRepository(db, clock));
     expect(s.weeklyStudyMin, 900, reason: 'changed settings are kept');
     expect(s.theme, ThemePref.glass, reason: 'azure when never chosen');
+    await db.close();
+  });
+
+  // The fixture's rows say "v1"; the released app stamped them with this id.
+  test('this device is never taken for an imported plan', () async {
+    final db = AppDatabase(NativeDatabase(file));
+    final id = await DriftSettingsRepository(db, clock).deviceId();
+    expect(PlanImports.isPlanKey(id), isFalse);
     await db.close();
   });
 

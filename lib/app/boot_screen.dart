@@ -22,7 +22,7 @@ class BootScreen extends StatefulWidget {
   final VoidCallback onDone;
 
   static const lines = [
-    'REDLINE DAILY OS v2.0',
+    'REDLINE DAILY OS v2.1',
     'LOADING FONT ........ OK',
     'MOUNTING DATABASE ... OK',
     'CALIBRATING CRT ..... OK',

@@ -90,7 +90,10 @@ class TaskEditor extends ConsumerStatefulWidget {
 
 class _TaskEditorState extends ConsumerState<TaskEditor> {
   late final _title = TextEditingController(text: widget.task?.title ?? '');
-  late final _note = TextEditingController(text: widget.task?.note ?? '');
+  late final _note = TextEditingController(
+    // One part per line, also for plans that join theirs with "  //  ".
+    text: (widget.task?.note ?? '').replaceAll(RegExp(r'\s{2,}//\s{2,}'), '\n'),
+  );
   late int? _startMin = widget.task?.startMinute ?? widget.startMinute;
   late int? _endMin =
       widget.task?.endMinute ??
@@ -200,6 +203,8 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
             done: b?.done ?? false,
             doneAtUtc: b?.doneAtUtc,
             subjectId: _subject,
+            // Moved to another day: wanted again.
+            skipped: (b?.skipped ?? false) && _date == b?.date,
             repeat: b?.repeat,
             reminderMinute: _reminders.firstOrNull,
             extraReminders: _reminders.skip(1).toList(),
@@ -373,7 +378,7 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
             onChanged: (m) => _upd(() => _reminders = m),
           ),
           const SizedBox(height: Sp.s4),
-          HudTextField(label: S.fieldNote, controller: _note),
+          HudTextField(label: S.fieldNote, controller: _note, lines: 4),
           const SizedBox(height: Sp.s5),
           Wrap(
             alignment: WrapAlignment.end,
@@ -391,6 +396,16 @@ class _TaskEditorState extends ConsumerState<TaskEditor> {
                     }
                     Navigator.of(context).pop();
                     context.go('/timer');
+                  },
+                ),
+              if (widget.task != null && !widget.task!.done)
+                HudButton.secondary(
+                  label: widget.task!.skipped ? S.unskip : S.skip,
+                  onPressed: () {
+                    final skip = !widget.task!.skipped;
+                    setTasksSkipped(context, ref, [widget.task!], skip);
+                    _dirty = false;
+                    Navigator.of(context).pop();
                   },
                 ),
               if (widget.task != null)

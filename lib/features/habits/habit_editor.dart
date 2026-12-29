@@ -124,13 +124,17 @@ class HabitEditor extends ConsumerStatefulWidget {
 
 class _HabitEditorState extends ConsumerState<HabitEditor> {
   late final _name = TextEditingController(text: widget.habit?.name ?? '');
-  late final _note = TextEditingController(text: widget.habit?.note ?? '');
+  late final _note = TextEditingController(
+    // One part per line, also for plans that join theirs with "  //  ".
+    text: (widget.habit?.note ?? '').replaceAll(RegExp(r'\s{2,}//\s{2,}'), '\n'),
+  );
   late List<int> _reminders = [...(widget.habit?.reminderMinutes ?? const [])];
   late String _icon = widget.habit?.icon ?? 'check';
   late String _accent = widget.habit?.accent ?? 'primary';
   late GoalType _goal = widget.habit?.goalType ?? GoalType.check;
   late int _target = widget.habit?.goalTarget ?? 1;
   late LocalDate _start;
+  late LocalDate? _end = widget.habit?.endDate;
   late _RepKind _kind;
   Set<int> _days = {DateTime.monday, DateTime.wednesday, DateTime.friday};
   Set<int> _dates = {1};
@@ -190,6 +194,7 @@ class _HabitEditorState extends ConsumerState<HabitEditor> {
     _goal,
     _target,
     _start,
+    _end,
     _kind,
     _days.toList()..sort(),
     _dates.toList()..sort(),
@@ -209,10 +214,12 @@ class _HabitEditorState extends ConsumerState<HabitEditor> {
           (_kind == _RepKind.dates && _dates.isEmpty)
       ? S.errDays
       : null;
+  String? get _endError =>
+      _end != null && _end!.isBefore(_start) ? S.errHabitEnd : null;
 
   Future<void> _save() async {
     setState(() => _tried = true);
-    if (_nameError != null || _rulesError != null) {
+    if (_nameError != null || _rulesError != null || _endError != null) {
       return;
     }
     setState(() => _saving = true);
@@ -227,6 +234,7 @@ class _HabitEditorState extends ConsumerState<HabitEditor> {
       goalType: _goal,
       goalTarget: _goal == GoalType.check ? 1 : _target,
       startDate: _start,
+      endDate: _end,
       archived: base?.archived ?? false,
       reminderMinute: _reminders.firstOrNull,
       extraReminders: _reminders.skip(1).toList(),
@@ -496,8 +504,38 @@ class _HabitEditorState extends ConsumerState<HabitEditor> {
               ),
             ],
           ),
+          _label(S.fieldEnd),
+          Wrap(
+            spacing: Sp.s2,
+            runSpacing: Sp.s2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              HudButton.secondary(
+                label: _end?.key ?? S.noEnd,
+                onPressed: () async {
+                  final picked = await showHudDatePicker(
+                    context,
+                    initialDate: _end ?? _start.addDays(30),
+                    today: ref.read(clockProvider).today(),
+                    weekStart: weekStart,
+                  );
+                  if (picked != null) _upd(() => _end = picked);
+                },
+              ),
+              if (_end != null)
+                HudChip(
+                  label: S.clearEnd,
+                  onTap: () => _upd(() => _end = null),
+                ),
+            ],
+          ),
+          if (_endError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.s1),
+              child: HudText('[!] $_endError', style: t.caption, color: c.alarm),
+            ),
           const SizedBox(height: Sp.s4),
-          HudTextField(label: S.fieldNote, controller: _note),
+          HudTextField(label: S.fieldNote, controller: _note, lines: 4),
           const SizedBox(height: Sp.s5),
           Wrap(
             alignment: WrapAlignment.end,

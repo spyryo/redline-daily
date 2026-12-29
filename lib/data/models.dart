@@ -35,6 +35,7 @@ class Habit {
     this.goalType = GoalType.check,
     this.goalTarget = 1,
     required this.startDate,
+    this.endDate,
     this.archived = false,
     this.reminderMinute,
     this.extraReminders = const [],
@@ -53,6 +54,9 @@ class Habit {
   final GoalType goalType;
   final int goalTarget;
   final LocalDate startDate;
+
+  /// Last day it is due; null runs forever.
+  final LocalDate? endDate;
   final bool archived;
   final int? reminderMinute;
 
@@ -88,6 +92,7 @@ class Habit {
     goalType: goalType ?? this.goalType,
     goalTarget: goalTarget ?? this.goalTarget,
     startDate: startDate ?? this.startDate,
+    endDate: endDate,
     archived: archived ?? this.archived,
     reminderMinute: reminderMinute ?? this.reminderMinute,
     extraReminders: extraReminders ?? this.extraReminders,
@@ -124,6 +129,7 @@ class PlannerTask {
     this.priority = 2,
     this.done = false,
     this.doneAtUtc,
+    this.skipped = false,
     this.subjectId,
     this.repeat,
     this.reminderMinute,
@@ -141,6 +147,12 @@ class PlannerTask {
   final int priority;
   final bool done;
   final int? doneAtUtc;
+
+  /// Deliberately not done; never set together with [done].
+  final bool skipped;
+
+  /// Still waiting to be done.
+  bool get open => !done && !skipped;
   final String? subjectId;
   final String? repeat;
   final int? reminderMinute;
@@ -172,6 +184,7 @@ class PlannerTask {
     priority: priority ?? this.priority,
     done: done ?? this.done,
     doneAtUtc: doneAtUtc ?? this.doneAtUtc,
+    skipped: skipped,
     subjectId: subjectId ?? this.subjectId,
     repeat: repeat,
     reminderMinute: reminderMinute,
@@ -247,4 +260,16 @@ class RankSnapshot {
   final LocalDate date;
   final double score;
   final String rank;
+}
+
+/// One logged number (see domain/metrics.dart).
+class Measurement {
+  const Measurement({
+    required this.metric,
+    required this.date,
+    required this.value,
+  });
+  final String metric;
+  final LocalDate date;
+  final double value;
 }

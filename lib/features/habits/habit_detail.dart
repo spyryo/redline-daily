@@ -15,6 +15,7 @@ import '../../widgets/hud_controls.dart';
 import '../../widgets/hud_icons.dart';
 import '../../widgets/hud_panel.dart';
 import '../../widgets/interactive.dart';
+import '../../widgets/note_lines.dart';
 import '../../theme/chamfer.dart';
 import 'habit_actions.dart';
 import 'habit_editor.dart';
@@ -94,7 +95,16 @@ class HabitDetail extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         HudText(h.name, style: t.h1, upper: false, maxLines: 2),
-                        HudText(v.rule.label, style: t.caption),
+                        HudText(
+                          [
+                            v.rule.label,
+                            if (h.endDate case final end?)
+                              v.today.isAfter(end)
+                                  ? S.endedOn(end.key)
+                                  : S.endsOn(end.key),
+                          ].join('  //  '),
+                          style: t.caption,
+                        ),
                       ],
                     ),
                   ),
@@ -103,7 +113,7 @@ class HabitDetail extends ConsumerWidget {
               ),
               if (h.note != null) ...[
                 const SizedBox(height: Sp.s2),
-                HudText(h.note!, style: t.body, upper: false),
+                NoteLines(h.note),
               ],
               const SizedBox(height: Sp.s4),
               Wrap(
@@ -233,7 +243,7 @@ class _Heatmap extends ConsumerWidget {
       final e = view.entries[d];
       final future = d.isAfter(today);
       final before = d.isBefore(view.habit.startDate);
-      final due = !before && view.rule.isDueOn(d);
+      final due = view.history.isDueOn(d);
       final done = e?.completed ?? false;
       final partial = !done && (e?.value ?? 0) > 0;
       final editable =

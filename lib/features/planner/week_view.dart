@@ -17,7 +17,7 @@ import '../../widgets/hud_controls.dart';
 import '../../widgets/hud_dialog.dart';
 import '../../widgets/interactive.dart';
 import '../../widgets/paint_utils.dart';
-import 'task_editor.dart';
+import 'task_sheet.dart';
 import 'task_widgets.dart';
 
 /// Week overview (spec 16.4): seven columns with each day's tasks and a
@@ -43,7 +43,7 @@ class WeekView extends ConsumerWidget {
     final days = [for (var i = 0; i < 7; i++) weekStart.addDays(i)];
     List<PlannerTask> of(LocalDate d) =>
         tasks.where((t) => t.date == d).toList()..sort((a, b) {
-          if (a.done != b.done) return a.done ? 1 : -1;
+          if (a.open != b.open) return a.open ? -1 : 1;
           final sa = a.startMinute ?? 99999, sb = b.startMinute ?? 99999;
           return sa != sb ? sa - sb : a.priority - b.priority;
         });
@@ -132,7 +132,7 @@ class _DayColumn extends ConsumerWidget {
               children: [
                 HudText(day.key.substring(5), style: t.caption),
                 HudText(
-                  '${tasks.where((x) => x.done).length}/${tasks.length}',
+                  '${tasks.where((x) => x.done).length}/${tasks.where((x) => !x.skipped).length}',
                   style: t.caption,
                 ),
               ],
@@ -203,7 +203,7 @@ class _DesktopTask extends StatelessWidget {
     final row = TaskRow(
       task: task,
       dense: true,
-      onOpen: () => openTaskEditor(context, task: task),
+      onOpen: () => openTask(context, task),
     );
     return Draggable<PlannerTask>(
       data: task,
@@ -233,7 +233,7 @@ class _PhoneTask extends ConsumerWidget {
     onLongPress: () => _pickDay(context, ref),
     child: TaskRow(
       task: task,
-      onOpen: () => openTaskEditor(context, task: task),
+      onOpen: () => openTask(context, task),
     ),
   );
 

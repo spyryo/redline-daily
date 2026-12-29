@@ -114,6 +114,13 @@ class HabitRow extends ConsumerWidget {
                                 '${view.rule.label}$goal',
                                 style: t.caption,
                               ),
+                              if (h.endDate case final end? when !showControl)
+                                HudText(
+                                  view.today.isAfter(end)
+                                      ? S.endedOn(end.key)
+                                      : S.endsOn(end.key),
+                                  style: t.caption,
+                                ),
                               StreakBadge(count: s.current, unit: s.unit),
                             ],
                           ),

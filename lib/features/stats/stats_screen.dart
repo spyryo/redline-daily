@@ -23,6 +23,7 @@ import '../dashboard/dashboard_screen.dart' show RankCard;
 import '../report/report_view.dart' show ReportTab, reportProvider;
 import '../attendance/attendance_screen.dart' show allAttendanceProvider;
 import '../habits/habit_actions.dart' show accentColor;
+import '../body/body_tab.dart';
 import '../habits/habit_providers.dart';
 import 'package:go_router/go_router.dart';
 import '../../widgets/hud_button.dart';
@@ -30,7 +31,7 @@ import '../../widgets/hud_states.dart';
 import '../planner/planner_providers.dart' show subjectsProvider;
 import 'stats_providers.dart';
 
-enum StatsTab { overview, report, habits, study, attendance, rank }
+enum StatsTab { overview, report, habits, study, body, attendance, rank }
 
 /// 06 STATS (spec 16.7). Every number is computed from the stored records.
 class StatsScreen extends ConsumerStatefulWidget {
@@ -56,6 +57,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       StatsTab.report => ReportTab(today: today),
       StatsTab.habits => _HabitsTab(today: today),
       StatsTab.study => _StudyTab(today: today),
+      StatsTab.body => _Grid(bodyPanels(context, ref, today)),
       StatsTab.attendance => const _AttendanceTab(),
       StatsTab.rank => _RankTab(today: today),
     };
@@ -71,6 +73,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               StatsTab.report: S.tabReport,
               StatsTab.habits: S.tabHabits,
               StatsTab.study: S.tabStudy,
+              StatsTab.body: S.tabBody,
               StatsTab.attendance: S.tabAttendance,
               StatsTab.rank: S.tabRank,
             },

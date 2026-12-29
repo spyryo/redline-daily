@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -100,6 +101,12 @@ class MainActivity : FlutterActivity() {
             }
             "pushWidgets" -> {
                 WidgetStore.setSnapshot(this, call.argument<String>("json")!!)
+                result.success(null)
+            }
+            "keepAwake" -> {
+                val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (call.argument<Boolean>("on") == true) window.addFlags(flag)
+                else window.clearFlags(flag)
                 result.success(null)
             }
             "peekWidgetTicks" -> result.success(WidgetStore.ticks(this).toString())

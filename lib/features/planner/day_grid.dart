@@ -15,7 +15,7 @@ import '../../theme/tokens.dart';
 import '../../theme/typography.dart';
 import '../../widgets/hud_panel.dart';
 import '../../widgets/paint_utils.dart';
-import 'task_editor.dart';
+import 'task_sheet.dart';
 import 'task_widgets.dart';
 
 /// Day / grid (spec 16.4): 05:00-24:00 hour grid, auto-scrolled to now, a
@@ -354,7 +354,7 @@ class _DragChip extends StatelessWidget {
       ),
     );
     final child = GestureDetector(
-      onTap: () => openTaskEditor(context, task: task),
+      onTap: () => openTask(context, task),
       child: chip(),
     );
     return longPress
@@ -437,7 +437,7 @@ class _BlockState extends ConsumerState<_Block> {
     final h = ((e - s) * widget.pxPerMin - 2).clamp(18.0, 1e6);
 
     final body = Opacity(
-      opacity: task.done ? 0.5 : 1,
+      opacity: task.open ? 1 : 0.5,
       child: CustomPaint(
         painter: ChamferFramePainter(
           fill: col.withValues(alpha: _active ? 0.32 : 0.2),
@@ -523,7 +523,7 @@ class _BlockState extends ConsumerState<_Block> {
               cursor: SystemMouseCursors.move,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => openTaskEditor(context, task: task),
+                onTap: () => openTask(context, task),
                 onVerticalDragStart: compact
                     ? null
                     : (_) => setState(() => _active = true),

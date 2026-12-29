@@ -62,6 +62,19 @@ abstract final class NativeBridge {
   static Future<void> shareImage(Uint8List png, String name) =>
       _ch.invokeMethod('shareImage', {'bytes': png, 'name': name});
 
+  /// Keeps the screen on while [on] (guided workouts). Best effort.
+  static Future<void> keepAwake(bool on) async {
+    try {
+      if (isAndroid) {
+        await _ch.invokeMethod<void>('keepAwake', {'on': on});
+      } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+        await const MethodChannel(
+          'redline/window',
+        ).invokeMethod<void>('keepAwake', on);
+      }
+    } catch (_) {}
+  }
+
   static Future<void> pushWidgets(String json) =>
       _ch.invokeMethod('pushWidgets', {'json': json});
 

@@ -70,7 +70,7 @@ abstract final class S {
       'THOSE SHAPES ARE DRAWN IN CODE.';
 
   // ---- Stage 2: shell ----
-  static const version = 'v2.0.1';
+  static const version = 'v2.1.0';
   static const localOnly = 'LOCAL ONLY';
   static const navDash = 'DASH';
   static const navHabits = 'HABITS';
@@ -573,4 +573,70 @@ abstract final class S {
       'COMPACTED: $removed OLD RECORDS PURGED ($freed FREED)';
   static String storageSummary(String size, int active, int deleted) =>
       'LOCAL STORAGE: $size  //  $active ACTIVE  //  $deleted TRASH';
+
+  // ------------------------------------------------- plans and training ---
+  static const skipAll = 'SKIP ALL';
+  static const unskip = 'BRING BACK';
+  static const groupSkipped = 'SKIPPED';
+  static String tasksSkipped(int n) => n == 1 ? 'TASK SKIPPED' : '$n SKIPPED';
+  static const undoDone = 'NOT DONE';
+  static const fieldEnd = 'LAST DAY';
+  static const noEnd = 'NO END';
+  static const clearEnd = 'CLEAR';
+  static const errHabitEnd = 'LAST DAY IS BEFORE THE START';
+  static String endedOn(String d) => 'ENDED $d';
+  static String endsOn(String d) => 'UNTIL $d';
+
+  static const plansTitle = 'IMPORTED PLANS';
+  static String planCounts(int habits, int tasks, int done) =>
+      '$habits HABITS  //  $tasks TASKS, $done DONE';
+  static const removePlan = 'REMOVE PLAN';
+  static const removePlanTitle = 'REMOVE THIS PLAN?';
+  static String removePlanBody(String name) =>
+      '$name goes away with its habits, tasks and dates, and everything '
+      'ticked in them. The rest of your data stays.';
+  static const planRemoved = 'PLAN REMOVED';
+  static const setLastDay = 'SET LAST DAY';
+  static const planEndTitle = 'STOP ITS HABITS TOO?';
+  static String planEndBody(String day) =>
+      'The last task of this plan is on $day. Its habits have no last day, '
+      'so they would keep going and count against your rank.';
+  static String planEndYes(String day) => 'STOP ON $day';
+  static const planEndNo = 'KEEP GOING';
+  static const planEndSet = 'LAST DAY SET';
+
+  static const startWorkout = 'START WORKOUT';
+  static const resumeWorkout = 'BACK TO WORKOUT';
+  static const workoutNext = 'NEXT';
+  static const workoutLast = 'LAST STEP';
+  static const workoutLeft = 'LEFT';
+  static const nextStep = 'NEXT STEP';
+  static const stepBack = 'STEP BACK';
+  static const endWorkout = 'END';
+  static const endWorkoutTitle = 'END THIS WORKOUT?';
+  static const endWorkoutBody = 'Finish it and log the time so far, or throw it away.';
+  static const keepRiding = 'KEEP GOING';
+  static const finishWorkout = 'FINISH';
+  static const discardWorkout = 'THROW AWAY';
+  static const workoutDone = 'WORKOUT DONE';
+  static const howHard = 'HOW HARD WAS IT?';
+  static const howHardHint = '1 = NOTHING   10 = EVERYTHING';
+  static const moreNumbers = 'HEART RATE, SPEED...';
+  static const saveWorkout = 'SAVE';
+  static String workoutSteps(int n, int min) => '$min MIN  //  $n STEPS';
+
+  static const tabBody = 'BODY';
+  static const checkIn = 'CHECK-IN';
+  static const checkInAsk = 'SLEEP, SORENESS, WEIGHT...';
+  static const logNumbers = 'LOG';
+  static const lessNumbers = 'LESS';
+  static const allNumbers = 'MORE';
+  static const numbersSaved = 'NUMBERS SAVED';
+  static const thresholdHint =
+      'THRESHOLD HR: 95% OF YOUR AVERAGE IN A 20 MIN TEST. '
+      'SETS THE HEART-RATE RANGES IN WORKOUTS.';
+  static String numberRange(String a, String b) => '$a TO $b';
+  static const noNumbers = 'NO NUMBERS YET';
+  static const noNumbersHint = 'LOG SLEEP, SORENESS OR WEIGHT TO SEE THEM HERE.';
+  static String since(String change, String day) => '$change SINCE $day';
 }

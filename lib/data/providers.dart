@@ -5,6 +5,7 @@ import '../domain/dates.dart';
 import 'backup.dart';
 import 'db/database.dart';
 import 'drift_repositories.dart';
+import 'plan_imports.dart';
 import 'repositories.dart';
 import 'storage_optimizer.dart';
 import 'sync.dart';
@@ -86,6 +87,18 @@ final rankRepositoryProvider = Provider<RankRepository>(
     ref.watch(clockProvider),
     ref.watch(deviceIdProvider),
   ),
+);
+
+final measurementRepositoryProvider = Provider<MeasurementRepository>(
+  (ref) => DriftMeasurementRepository(
+    ref.watch(databaseProvider),
+    ref.watch(clockProvider),
+    ref.watch(deviceIdProvider),
+  ),
+);
+
+final planImportsProvider = Provider<PlanImports>(
+  (ref) => PlanImports(ref.watch(databaseProvider), ref.watch(clockProvider)),
 );
 
 final syncServiceProvider = Provider<SyncService>(

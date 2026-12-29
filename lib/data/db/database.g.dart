@@ -142,6 +142,17 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<String> endDate = GeneratedColumn<String>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _archivedMeta = const VerificationMeta(
     'archived',
   );
@@ -206,6 +217,7 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
     goalType,
     goalTarget,
     startDate,
+    endDate,
     archived,
     reminderMinute,
     reminderExtra,
@@ -314,6 +326,12 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
     } else if (isInserting) {
       context.missing(_startDateMeta);
     }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
     if (data.containsKey('archived')) {
       context.handle(
         _archivedMeta,
@@ -405,6 +423,10 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, HabitRow> {
         DriftSqlType.string,
         data['${effectivePrefix}start_date'],
       )!,
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_date'],
+      ),
       archived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}archived'],
@@ -452,6 +474,9 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
   /// Count N per day, or minutes per day for timed goals. 1 for check.
   final int goalTarget;
   final String startDate;
+
+  /// Last day the habit is due, or null for no end (schema v3).
+  final String? endDate;
   final bool archived;
 
   /// Minutes after local midnight, or null for no reminder.
@@ -474,6 +499,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     required this.goalType,
     required this.goalTarget,
     required this.startDate,
+    this.endDate,
     required this.archived,
     this.reminderMinute,
     this.reminderExtra,
@@ -499,6 +525,9 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     map['goal_type'] = Variable<String>(goalType);
     map['goal_target'] = Variable<int>(goalTarget);
     map['start_date'] = Variable<String>(startDate);
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<String>(endDate);
+    }
     map['archived'] = Variable<bool>(archived);
     if (!nullToAbsent || reminderMinute != null) {
       map['reminder_minute'] = Variable<int>(reminderMinute);
@@ -527,6 +556,9 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
       goalType: Value(goalType),
       goalTarget: Value(goalTarget),
       startDate: Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
       archived: Value(archived),
       reminderMinute: reminderMinute == null && nullToAbsent
           ? const Value.absent()
@@ -557,6 +589,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
       goalType: serializer.fromJson<String>(json['goalType']),
       goalTarget: serializer.fromJson<int>(json['goalTarget']),
       startDate: serializer.fromJson<String>(json['startDate']),
+      endDate: serializer.fromJson<String?>(json['endDate']),
       archived: serializer.fromJson<bool>(json['archived']),
       reminderMinute: serializer.fromJson<int?>(json['reminderMinute']),
       reminderExtra: serializer.fromJson<String?>(json['reminderExtra']),
@@ -580,6 +613,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
       'goalType': serializer.toJson<String>(goalType),
       'goalTarget': serializer.toJson<int>(goalTarget),
       'startDate': serializer.toJson<String>(startDate),
+      'endDate': serializer.toJson<String?>(endDate),
       'archived': serializer.toJson<bool>(archived),
       'reminderMinute': serializer.toJson<int?>(reminderMinute),
       'reminderExtra': serializer.toJson<String?>(reminderExtra),
@@ -601,6 +635,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     String? goalType,
     int? goalTarget,
     String? startDate,
+    Value<String?> endDate = const Value.absent(),
     bool? archived,
     Value<int?> reminderMinute = const Value.absent(),
     Value<String?> reminderExtra = const Value.absent(),
@@ -619,6 +654,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     goalType: goalType ?? this.goalType,
     goalTarget: goalTarget ?? this.goalTarget,
     startDate: startDate ?? this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
     archived: archived ?? this.archived,
     reminderMinute: reminderMinute.present
         ? reminderMinute.value
@@ -645,6 +681,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           ? data.goalTarget.value
           : this.goalTarget,
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
       archived: data.archived.present ? data.archived.value : this.archived,
       reminderMinute: data.reminderMinute.present
           ? data.reminderMinute.value
@@ -672,6 +709,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           ..write('goalType: $goalType, ')
           ..write('goalTarget: $goalTarget, ')
           ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
           ..write('archived: $archived, ')
           ..write('reminderMinute: $reminderMinute, ')
           ..write('reminderExtra: $reminderExtra, ')
@@ -695,6 +733,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
     goalType,
     goalTarget,
     startDate,
+    endDate,
     archived,
     reminderMinute,
     reminderExtra,
@@ -717,6 +756,7 @@ class HabitRow extends DataClass implements Insertable<HabitRow> {
           other.goalType == this.goalType &&
           other.goalTarget == this.goalTarget &&
           other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
           other.archived == this.archived &&
           other.reminderMinute == this.reminderMinute &&
           other.reminderExtra == this.reminderExtra &&
@@ -737,6 +777,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
   final Value<String> goalType;
   final Value<int> goalTarget;
   final Value<String> startDate;
+  final Value<String?> endDate;
   final Value<bool> archived;
   final Value<int?> reminderMinute;
   final Value<String?> reminderExtra;
@@ -756,6 +797,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     this.goalType = const Value.absent(),
     this.goalTarget = const Value.absent(),
     this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
     this.archived = const Value.absent(),
     this.reminderMinute = const Value.absent(),
     this.reminderExtra = const Value.absent(),
@@ -776,6 +818,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     required String goalType,
     this.goalTarget = const Value.absent(),
     required String startDate,
+    this.endDate = const Value.absent(),
     this.archived = const Value.absent(),
     this.reminderMinute = const Value.absent(),
     this.reminderExtra = const Value.absent(),
@@ -803,6 +846,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     Expression<String>? goalType,
     Expression<int>? goalTarget,
     Expression<String>? startDate,
+    Expression<String>? endDate,
     Expression<bool>? archived,
     Expression<int>? reminderMinute,
     Expression<String>? reminderExtra,
@@ -823,6 +867,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
       if (goalType != null) 'goal_type': goalType,
       if (goalTarget != null) 'goal_target': goalTarget,
       if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
       if (archived != null) 'archived': archived,
       if (reminderMinute != null) 'reminder_minute': reminderMinute,
       if (reminderExtra != null) 'reminder_extra': reminderExtra,
@@ -845,6 +890,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     Value<String>? goalType,
     Value<int>? goalTarget,
     Value<String>? startDate,
+    Value<String?>? endDate,
     Value<bool>? archived,
     Value<int?>? reminderMinute,
     Value<String?>? reminderExtra,
@@ -865,6 +911,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
       goalType: goalType ?? this.goalType,
       goalTarget: goalTarget ?? this.goalTarget,
       startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
       archived: archived ?? this.archived,
       reminderMinute: reminderMinute ?? this.reminderMinute,
       reminderExtra: reminderExtra ?? this.reminderExtra,
@@ -915,6 +962,9 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
     if (startDate.present) {
       map['start_date'] = Variable<String>(startDate.value);
     }
+    if (endDate.present) {
+      map['end_date'] = Variable<String>(endDate.value);
+    }
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
@@ -949,6 +999,7 @@ class HabitsCompanion extends UpdateCompanion<HabitRow> {
           ..write('goalType: $goalType, ')
           ..write('goalTarget: $goalTarget, ')
           ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
           ..write('archived: $archived, ')
           ..write('reminderMinute: $reminderMinute, ')
           ..write('reminderExtra: $reminderExtra, ')
@@ -1714,6 +1765,21 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _skippedMeta = const VerificationMeta(
+    'skipped',
+  );
+  @override
+  late final GeneratedColumn<bool> skipped = GeneratedColumn<bool>(
+    'skipped',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("skipped" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _subjectIdMeta = const VerificationMeta(
     'subjectId',
   );
@@ -1783,6 +1849,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     priority,
     done,
     doneAtUtc,
+    skipped,
     subjectId,
     repeat,
     reminderMinute,
@@ -1889,6 +1956,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         doneAtUtc.isAcceptableOrUnknown(data['done_at_utc']!, _doneAtUtcMeta),
       );
     }
+    if (data.containsKey('skipped')) {
+      context.handle(
+        _skippedMeta,
+        skipped.isAcceptableOrUnknown(data['skipped']!, _skippedMeta),
+      );
+    }
     if (data.containsKey('subject_id')) {
       context.handle(
         _subjectIdMeta,
@@ -1986,6 +2059,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         DriftSqlType.int,
         data['${effectivePrefix}done_at_utc'],
       ),
+      skipped: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}skipped'],
+      )!,
       subjectId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}subject_id'],
@@ -2029,6 +2106,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final int priority;
   final bool done;
   final int? doneAtUtc;
+
+  /// Deliberately not done: out of the way, but still on record (schema v3).
+  final bool skipped;
   final String? subjectId;
   final String? repeat;
   final int? reminderMinute;
@@ -2048,6 +2128,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     required this.priority,
     required this.done,
     this.doneAtUtc,
+    required this.skipped,
     this.subjectId,
     this.repeat,
     this.reminderMinute,
@@ -2082,6 +2163,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     if (!nullToAbsent || doneAtUtc != null) {
       map['done_at_utc'] = Variable<int>(doneAtUtc);
     }
+    map['skipped'] = Variable<bool>(skipped);
     if (!nullToAbsent || subjectId != null) {
       map['subject_id'] = Variable<String>(subjectId);
     }
@@ -2123,6 +2205,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       doneAtUtc: doneAtUtc == null && nullToAbsent
           ? const Value.absent()
           : Value(doneAtUtc),
+      skipped: Value(skipped),
       subjectId: subjectId == null && nullToAbsent
           ? const Value.absent()
           : Value(subjectId),
@@ -2158,6 +2241,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       priority: serializer.fromJson<int>(json['priority']),
       done: serializer.fromJson<bool>(json['done']),
       doneAtUtc: serializer.fromJson<int?>(json['doneAtUtc']),
+      skipped: serializer.fromJson<bool>(json['skipped']),
       subjectId: serializer.fromJson<String?>(json['subjectId']),
       repeat: serializer.fromJson<String?>(json['repeat']),
       reminderMinute: serializer.fromJson<int?>(json['reminderMinute']),
@@ -2182,6 +2266,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'priority': serializer.toJson<int>(priority),
       'done': serializer.toJson<bool>(done),
       'doneAtUtc': serializer.toJson<int?>(doneAtUtc),
+      'skipped': serializer.toJson<bool>(skipped),
       'subjectId': serializer.toJson<String?>(subjectId),
       'repeat': serializer.toJson<String?>(repeat),
       'reminderMinute': serializer.toJson<int?>(reminderMinute),
@@ -2204,6 +2289,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     int? priority,
     bool? done,
     Value<int?> doneAtUtc = const Value.absent(),
+    bool? skipped,
     Value<String?> subjectId = const Value.absent(),
     Value<String?> repeat = const Value.absent(),
     Value<int?> reminderMinute = const Value.absent(),
@@ -2223,6 +2309,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     priority: priority ?? this.priority,
     done: done ?? this.done,
     doneAtUtc: doneAtUtc.present ? doneAtUtc.value : this.doneAtUtc,
+    skipped: skipped ?? this.skipped,
     subjectId: subjectId.present ? subjectId.value : this.subjectId,
     repeat: repeat.present ? repeat.value : this.repeat,
     reminderMinute: reminderMinute.present
@@ -2250,6 +2337,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       priority: data.priority.present ? data.priority.value : this.priority,
       done: data.done.present ? data.done.value : this.done,
       doneAtUtc: data.doneAtUtc.present ? data.doneAtUtc.value : this.doneAtUtc,
+      skipped: data.skipped.present ? data.skipped.value : this.skipped,
       subjectId: data.subjectId.present ? data.subjectId.value : this.subjectId,
       repeat: data.repeat.present ? data.repeat.value : this.repeat,
       reminderMinute: data.reminderMinute.present
@@ -2278,6 +2366,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('priority: $priority, ')
           ..write('done: $done, ')
           ..write('doneAtUtc: $doneAtUtc, ')
+          ..write('skipped: $skipped, ')
           ..write('subjectId: $subjectId, ')
           ..write('repeat: $repeat, ')
           ..write('reminderMinute: $reminderMinute, ')
@@ -2302,6 +2391,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     priority,
     done,
     doneAtUtc,
+    skipped,
     subjectId,
     repeat,
     reminderMinute,
@@ -2325,6 +2415,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.priority == this.priority &&
           other.done == this.done &&
           other.doneAtUtc == this.doneAtUtc &&
+          other.skipped == this.skipped &&
           other.subjectId == this.subjectId &&
           other.repeat == this.repeat &&
           other.reminderMinute == this.reminderMinute &&
@@ -2346,6 +2437,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<int> priority;
   final Value<bool> done;
   final Value<int?> doneAtUtc;
+  final Value<bool> skipped;
   final Value<String?> subjectId;
   final Value<String?> repeat;
   final Value<int?> reminderMinute;
@@ -2366,6 +2458,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.priority = const Value.absent(),
     this.done = const Value.absent(),
     this.doneAtUtc = const Value.absent(),
+    this.skipped = const Value.absent(),
     this.subjectId = const Value.absent(),
     this.repeat = const Value.absent(),
     this.reminderMinute = const Value.absent(),
@@ -2387,6 +2480,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.priority = const Value.absent(),
     this.done = const Value.absent(),
     this.doneAtUtc = const Value.absent(),
+    this.skipped = const Value.absent(),
     this.subjectId = const Value.absent(),
     this.repeat = const Value.absent(),
     this.reminderMinute = const Value.absent(),
@@ -2412,6 +2506,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<int>? priority,
     Expression<bool>? done,
     Expression<int>? doneAtUtc,
+    Expression<bool>? skipped,
     Expression<String>? subjectId,
     Expression<String>? repeat,
     Expression<int>? reminderMinute,
@@ -2433,6 +2528,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       if (priority != null) 'priority': priority,
       if (done != null) 'done': done,
       if (doneAtUtc != null) 'done_at_utc': doneAtUtc,
+      if (skipped != null) 'skipped': skipped,
       if (subjectId != null) 'subject_id': subjectId,
       if (repeat != null) 'repeat': repeat,
       if (reminderMinute != null) 'reminder_minute': reminderMinute,
@@ -2456,6 +2552,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Value<int>? priority,
     Value<bool>? done,
     Value<int?>? doneAtUtc,
+    Value<bool>? skipped,
     Value<String?>? subjectId,
     Value<String?>? repeat,
     Value<int?>? reminderMinute,
@@ -2477,6 +2574,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       priority: priority ?? this.priority,
       done: done ?? this.done,
       doneAtUtc: doneAtUtc ?? this.doneAtUtc,
+      skipped: skipped ?? this.skipped,
       subjectId: subjectId ?? this.subjectId,
       repeat: repeat ?? this.repeat,
       reminderMinute: reminderMinute ?? this.reminderMinute,
@@ -2528,6 +2626,9 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     if (doneAtUtc.present) {
       map['done_at_utc'] = Variable<int>(doneAtUtc.value);
     }
+    if (skipped.present) {
+      map['skipped'] = Variable<bool>(skipped.value);
+    }
     if (subjectId.present) {
       map['subject_id'] = Variable<String>(subjectId.value);
     }
@@ -2565,6 +2666,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('priority: $priority, ')
           ..write('done: $done, ')
           ..write('doneAtUtc: $doneAtUtc, ')
+          ..write('skipped: $skipped, ')
           ..write('subjectId: $subjectId, ')
           ..write('repeat: $repeat, ')
           ..write('reminderMinute: $reminderMinute, ')
@@ -5645,6 +5747,519 @@ class RankSnapshotsCompanion extends UpdateCompanion<RankSnapshotRow> {
   }
 }
 
+class $MeasurementsTable extends Measurements
+    with TableInfo<$MeasurementsTable, MeasurementRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MeasurementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _metricMeta = const VerificationMeta('metric');
+  @override
+  late final GeneratedColumn<String> metric = GeneratedColumn<String>(
+    'metric',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localDateMeta = const VerificationMeta(
+    'localDate',
+  );
+  @override
+  late final GeneratedColumn<String> localDate = GeneratedColumn<String>(
+    'local_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<double> value = GeneratedColumn<double>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    deviceId,
+    metric,
+    localDate,
+    value,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'measurements';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MeasurementRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('metric')) {
+      context.handle(
+        _metricMeta,
+        metric.isAcceptableOrUnknown(data['metric']!, _metricMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_metricMeta);
+    }
+    if (data.containsKey('local_date')) {
+      context.handle(
+        _localDateMeta,
+        localDate.isAcceptableOrUnknown(data['local_date']!, _localDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localDateMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {metric, localDate},
+  ];
+  @override
+  MeasurementRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MeasurementRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      metric: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metric'],
+      )!,
+      localDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_date'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $MeasurementsTable createAlias(String alias) {
+    return $MeasurementsTable(attachedDatabase, alias);
+  }
+}
+
+class MeasurementRow extends DataClass implements Insertable<MeasurementRow> {
+  final String id;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+  final String deviceId;
+  final String metric;
+  final String localDate;
+  final double value;
+  const MeasurementRow({
+    required this.id,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    required this.deviceId,
+    required this.metric,
+    required this.localDate,
+    required this.value,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    map['device_id'] = Variable<String>(deviceId);
+    map['metric'] = Variable<String>(metric);
+    map['local_date'] = Variable<String>(localDate);
+    map['value'] = Variable<double>(value);
+    return map;
+  }
+
+  MeasurementsCompanion toCompanion(bool nullToAbsent) {
+    return MeasurementsCompanion(
+      id: Value(id),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      deviceId: Value(deviceId),
+      metric: Value(metric),
+      localDate: Value(localDate),
+      value: Value(value),
+    );
+  }
+
+  factory MeasurementRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MeasurementRow(
+      id: serializer.fromJson<String>(json['id']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      metric: serializer.fromJson<String>(json['metric']),
+      localDate: serializer.fromJson<String>(json['localDate']),
+      value: serializer.fromJson<double>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'metric': serializer.toJson<String>(metric),
+      'localDate': serializer.toJson<String>(localDate),
+      'value': serializer.toJson<double>(value),
+    };
+  }
+
+  MeasurementRow copyWith({
+    String? id,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
+    String? deviceId,
+    String? metric,
+    String? localDate,
+    double? value,
+  }) => MeasurementRow(
+    id: id ?? this.id,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    deviceId: deviceId ?? this.deviceId,
+    metric: metric ?? this.metric,
+    localDate: localDate ?? this.localDate,
+    value: value ?? this.value,
+  );
+  MeasurementRow copyWithCompanion(MeasurementsCompanion data) {
+    return MeasurementRow(
+      id: data.id.present ? data.id.value : this.id,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      metric: data.metric.present ? data.metric.value : this.metric,
+      localDate: data.localDate.present ? data.localDate.value : this.localDate,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MeasurementRow(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('metric: $metric, ')
+          ..write('localDate: $localDate, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    deviceId,
+    metric,
+    localDate,
+    value,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MeasurementRow &&
+          other.id == this.id &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.deviceId == this.deviceId &&
+          other.metric == this.metric &&
+          other.localDate == this.localDate &&
+          other.value == this.value);
+}
+
+class MeasurementsCompanion extends UpdateCompanion<MeasurementRow> {
+  final Value<String> id;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<String> deviceId;
+  final Value<String> metric;
+  final Value<String> localDate;
+  final Value<double> value;
+  final Value<int> rowid;
+  const MeasurementsCompanion({
+    this.id = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.metric = const Value.absent(),
+    this.localDate = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MeasurementsCompanion.insert({
+    required String id,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    required String deviceId,
+    required String metric,
+    required String localDate,
+    required double value,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       deviceId = Value(deviceId),
+       metric = Value(metric),
+       localDate = Value(localDate),
+       value = Value(value);
+  static Insertable<MeasurementRow> custom({
+    Expression<String>? id,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<String>? deviceId,
+    Expression<String>? metric,
+    Expression<String>? localDate,
+    Expression<double>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (deviceId != null) 'device_id': deviceId,
+      if (metric != null) 'metric': metric,
+      if (localDate != null) 'local_date': localDate,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MeasurementsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<String>? deviceId,
+    Value<String>? metric,
+    Value<String>? localDate,
+    Value<double>? value,
+    Value<int>? rowid,
+  }) {
+    return MeasurementsCompanion(
+      id: id ?? this.id,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      deviceId: deviceId ?? this.deviceId,
+      metric: metric ?? this.metric,
+      localDate: localDate ?? this.localDate,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (metric.present) {
+      map['metric'] = Variable<String>(metric.value);
+    }
+    if (localDate.present) {
+      map['local_date'] = Variable<String>(localDate.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<double>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MeasurementsCompanion(')
+          ..write('id: $id, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('metric: $metric, ')
+          ..write('localDate: $localDate, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5657,6 +6272,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AttendanceDaysTable attendanceDays = $AttendanceDaysTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final $RankSnapshotsTable rankSnapshots = $RankSnapshotsTable(this);
+  late final $MeasurementsTable measurements = $MeasurementsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5671,6 +6287,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     attendanceDays,
     settings,
     rankSnapshots,
+    measurements,
   ];
 }
 
@@ -5689,6 +6306,7 @@ typedef $$HabitsTableCreateCompanionBuilder =
       required String goalType,
       Value<int> goalTarget,
       required String startDate,
+      Value<String?> endDate,
       Value<bool> archived,
       Value<int?> reminderMinute,
       Value<String?> reminderExtra,
@@ -5710,6 +6328,7 @@ typedef $$HabitsTableUpdateCompanionBuilder =
       Value<String> goalType,
       Value<int> goalTarget,
       Value<String> startDate,
+      Value<String?> endDate,
       Value<bool> archived,
       Value<int?> reminderMinute,
       Value<String?> reminderExtra,
@@ -5788,6 +6407,11 @@ class $$HabitsTableFilterComposer
 
   ColumnFilters<String> get startDate => $composableBuilder(
     column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDate => $composableBuilder(
+    column: $table.endDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5886,6 +6510,11 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get archived => $composableBuilder(
     column: $table.archived,
     builder: (column) => ColumnOrderings(column),
@@ -5957,6 +6586,9 @@ class $$HabitsTableAnnotationComposer
   GeneratedColumn<String> get startDate =>
       $composableBuilder(column: $table.startDate, builder: (column) => column);
 
+  GeneratedColumn<String> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+
   GeneratedColumn<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => column);
 
@@ -6015,6 +6647,7 @@ class $$HabitsTableTableManager
                 Value<String> goalType = const Value.absent(),
                 Value<int> goalTarget = const Value.absent(),
                 Value<String> startDate = const Value.absent(),
+                Value<String?> endDate = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<int?> reminderMinute = const Value.absent(),
                 Value<String?> reminderExtra = const Value.absent(),
@@ -6034,6 +6667,7 @@ class $$HabitsTableTableManager
                 goalType: goalType,
                 goalTarget: goalTarget,
                 startDate: startDate,
+                endDate: endDate,
                 archived: archived,
                 reminderMinute: reminderMinute,
                 reminderExtra: reminderExtra,
@@ -6055,6 +6689,7 @@ class $$HabitsTableTableManager
                 required String goalType,
                 Value<int> goalTarget = const Value.absent(),
                 required String startDate,
+                Value<String?> endDate = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<int?> reminderMinute = const Value.absent(),
                 Value<String?> reminderExtra = const Value.absent(),
@@ -6074,6 +6709,7 @@ class $$HabitsTableTableManager
                 goalType: goalType,
                 goalTarget: goalTarget,
                 startDate: startDate,
+                endDate: endDate,
                 archived: archived,
                 reminderMinute: reminderMinute,
                 reminderExtra: reminderExtra,
@@ -6430,6 +7066,7 @@ typedef $$TasksTableCreateCompanionBuilder =
       Value<int> priority,
       Value<bool> done,
       Value<int?> doneAtUtc,
+      Value<bool> skipped,
       Value<String?> subjectId,
       Value<String?> repeat,
       Value<int?> reminderMinute,
@@ -6452,6 +7089,7 @@ typedef $$TasksTableUpdateCompanionBuilder =
       Value<int> priority,
       Value<bool> done,
       Value<int?> doneAtUtc,
+      Value<bool> skipped,
       Value<String?> subjectId,
       Value<String?> repeat,
       Value<int?> reminderMinute,
@@ -6530,6 +7168,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<int> get doneAtUtc => $composableBuilder(
     column: $table.doneAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get skipped => $composableBuilder(
+    column: $table.skipped,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6633,6 +7276,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get skipped => $composableBuilder(
+    column: $table.skipped,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get subjectId => $composableBuilder(
     column: $table.subjectId,
     builder: (column) => ColumnOrderings(column),
@@ -6709,6 +7357,9 @@ class $$TasksTableAnnotationComposer
   GeneratedColumn<int> get doneAtUtc =>
       $composableBuilder(column: $table.doneAtUtc, builder: (column) => column);
 
+  GeneratedColumn<bool> get skipped =>
+      $composableBuilder(column: $table.skipped, builder: (column) => column);
+
   GeneratedColumn<String> get subjectId =>
       $composableBuilder(column: $table.subjectId, builder: (column) => column);
 
@@ -6770,6 +7421,7 @@ class $$TasksTableTableManager
                 Value<int> priority = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<int?> doneAtUtc = const Value.absent(),
+                Value<bool> skipped = const Value.absent(),
                 Value<String?> subjectId = const Value.absent(),
                 Value<String?> repeat = const Value.absent(),
                 Value<int?> reminderMinute = const Value.absent(),
@@ -6790,6 +7442,7 @@ class $$TasksTableTableManager
                 priority: priority,
                 done: done,
                 doneAtUtc: doneAtUtc,
+                skipped: skipped,
                 subjectId: subjectId,
                 repeat: repeat,
                 reminderMinute: reminderMinute,
@@ -6812,6 +7465,7 @@ class $$TasksTableTableManager
                 Value<int> priority = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<int?> doneAtUtc = const Value.absent(),
+                Value<bool> skipped = const Value.absent(),
                 Value<String?> subjectId = const Value.absent(),
                 Value<String?> repeat = const Value.absent(),
                 Value<int?> reminderMinute = const Value.absent(),
@@ -6832,6 +7486,7 @@ class $$TasksTableTableManager
                 priority: priority,
                 done: done,
                 doneAtUtc: doneAtUtc,
+                skipped: skipped,
                 subjectId: subjectId,
                 repeat: repeat,
                 reminderMinute: reminderMinute,
@@ -8468,6 +9123,272 @@ typedef $$RankSnapshotsTableProcessedTableManager =
       RankSnapshotRow,
       PrefetchHooks Function()
     >;
+typedef $$MeasurementsTableCreateCompanionBuilder =
+    MeasurementsCompanion Function({
+      required String id,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
+      required String deviceId,
+      required String metric,
+      required String localDate,
+      required double value,
+      Value<int> rowid,
+    });
+typedef $$MeasurementsTableUpdateCompanionBuilder =
+    MeasurementsCompanion Function({
+      Value<String> id,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
+      Value<String> deviceId,
+      Value<String> metric,
+      Value<String> localDate,
+      Value<double> value,
+      Value<int> rowid,
+    });
+
+class $$MeasurementsTableFilterComposer
+    extends Composer<_$AppDatabase, $MeasurementsTable> {
+  $$MeasurementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metric => $composableBuilder(
+    column: $table.metric,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localDate => $composableBuilder(
+    column: $table.localDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MeasurementsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MeasurementsTable> {
+  $$MeasurementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metric => $composableBuilder(
+    column: $table.metric,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localDate => $composableBuilder(
+    column: $table.localDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MeasurementsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MeasurementsTable> {
+  $$MeasurementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get metric =>
+      $composableBuilder(column: $table.metric, builder: (column) => column);
+
+  GeneratedColumn<String> get localDate =>
+      $composableBuilder(column: $table.localDate, builder: (column) => column);
+
+  GeneratedColumn<double> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$MeasurementsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MeasurementsTable,
+          MeasurementRow,
+          $$MeasurementsTableFilterComposer,
+          $$MeasurementsTableOrderingComposer,
+          $$MeasurementsTableAnnotationComposer,
+          $$MeasurementsTableCreateCompanionBuilder,
+          $$MeasurementsTableUpdateCompanionBuilder,
+          (
+            MeasurementRow,
+            BaseReferences<_$AppDatabase, $MeasurementsTable, MeasurementRow>,
+          ),
+          MeasurementRow,
+          PrefetchHooks Function()
+        > {
+  $$MeasurementsTableTableManager(_$AppDatabase db, $MeasurementsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MeasurementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MeasurementsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MeasurementsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+                Value<String> metric = const Value.absent(),
+                Value<String> localDate = const Value.absent(),
+                Value<double> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MeasurementsCompanion(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                deviceId: deviceId,
+                metric: metric,
+                localDate: localDate,
+                value: value,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
+                required String deviceId,
+                required String metric,
+                required String localDate,
+                required double value,
+                Value<int> rowid = const Value.absent(),
+              }) => MeasurementsCompanion.insert(
+                id: id,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                deviceId: deviceId,
+                metric: metric,
+                localDate: localDate,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MeasurementsTable, MeasurementRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MeasurementsTable,
+                    MeasurementRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MeasurementsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MeasurementsTable,
+      MeasurementRow,
+      $$MeasurementsTableFilterComposer,
+      $$MeasurementsTableOrderingComposer,
+      $$MeasurementsTableAnnotationComposer,
+      $$MeasurementsTableCreateCompanionBuilder,
+      $$MeasurementsTableUpdateCompanionBuilder,
+      (
+        MeasurementRow,
+        BaseReferences<_$AppDatabase, $MeasurementsTable, MeasurementRow>,
+      ),
+      MeasurementRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8490,4 +9411,6 @@ class $AppDatabaseManager {
       $$SettingsTableTableManager(_db, _db.settings);
   $$RankSnapshotsTableTableManager get rankSnapshots =>
       $$RankSnapshotsTableTableManager(_db, _db.rankSnapshots);
+  $$MeasurementsTableTableManager get measurements =>
+      $$MeasurementsTableTableManager(_db, _db.measurements);
 }

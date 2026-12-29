@@ -249,7 +249,7 @@ void main() {
   });
 
   test('schema version and migration strategy create all tables', () async {
-    expect(db.schemaVersion, 2);
+    expect(db.schemaVersion, 3);
     final names =
         (await db
                 .customSelect(

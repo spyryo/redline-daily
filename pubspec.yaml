@@ -1,7 +1,7 @@
 name: redline_daily
 description: "REDLINE DAILY: habits, planner, attendance and study timer in an industrial CRT HUD."
 publish_to: 'none'
-version: 2.0.1+4
+version: 2.1.0+5
 
 environment:
   sdk: ^3.8.0

@@ -12,10 +12,11 @@ double? consistency(List<HabitHistory> habits, LocalDate today, int days) {
   var units = 0.0, done = 0.0;
   for (final h in habits) {
     final lo = from.isBefore(h.start) ? h.start : from;
-    if (lo.isAfter(today)) continue;
+    final hi = h.lastLive(today);
+    if (lo.isAfter(hi)) continue;
     if (!h.rule.isQuota) {
-      for (var d = lo; !d.isAfter(today); d = d.addDays(1)) {
-        if (!h.rule.isDueOn(d)) continue;
+      for (var d = lo; !d.isAfter(hi); d = d.addDays(1)) {
+        if (!h.isDueOn(d)) continue;
         final ok = h.completed.contains(d);
         if (d == today && !ok) continue;
         units++;
@@ -25,10 +26,10 @@ double? consistency(List<HabitHistory> habits, LocalDate today, int days) {
     }
     final quota = quotaOf(h.rule);
     var p = periodOf(h.rule, lo, h.weekStart);
-    final current = periodOf(h.rule, today, h.weekStart);
+    final current = periodOf(h.rule, hi, h.weekStart);
     while (!p.start.isAfter(current.start)) {
       final s = p.start.isBefore(lo) ? lo : p.start;
-      final e = p.end.isAfter(today) ? today : p.end;
+      final e = p.end.isAfter(hi) ? hi : p.end;
       final periodDays = p.end.daysSince(p.start) + 1;
       final inside = e.daysSince(s) + 1;
       final need = quota * inside / periodDays;
@@ -36,7 +37,7 @@ double? consistency(List<HabitHistory> habits, LocalDate today, int days) {
           .where((d) => !d.isBefore(s) && !d.isAfter(e))
           .length
           .toDouble();
-      if (p.start == current.start) {
+      if (p.contains(today)) {
         // Open period: count progress only.
         final g = got > need ? need : got;
         units += g;
@@ -61,7 +62,7 @@ enum DayState { none, done, missed, pending }
 DayState overallDay(List<HabitHistory> habits, LocalDate d, LocalDate today) {
   var due = 0, ok = 0;
   for (final h in habits) {
-    if (h.rule.isQuota || d.isBefore(h.start) || !h.rule.isDueOn(d)) continue;
+    if (h.rule.isQuota || !h.isDueOn(d)) continue;
     due++;
     if (h.completed.contains(d)) ok++;
   }
@@ -125,7 +126,7 @@ OverallStreaks overallStreaks(List<HabitHistory> habits, LocalDate today) {
 double? dayRatio(List<HabitHistory> habits, LocalDate d) {
   var due = 0, ok = 0;
   for (final h in habits) {
-    if (h.rule.isQuota || d.isBefore(h.start) || !h.rule.isDueOn(d)) continue;
+    if (h.rule.isQuota || !h.isDueOn(d)) continue;
     due++;
     if (h.completed.contains(d)) ok++;
   }
@@ -178,7 +179,7 @@ List<int> streakSeries(List<HabitHistory> habits, LocalDate today, int days) {
       }
       continue;
     }
-    if (d.isBefore(h.start) || !h.rule.isDueOn(d)) continue;
+    if (!h.isDueOn(d)) continue;
     due++;
     if (done) ok++;
   }

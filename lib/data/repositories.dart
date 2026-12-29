@@ -41,10 +41,13 @@ abstract interface class HabitRepository {
 abstract interface class PlannerRepository {
   Stream<List<PlannerTask>> watchRange(LocalDate from, LocalDate to);
 
-  /// Unfinished tasks dated before [day] (the "carried over" group).
+  /// Unfinished tasks, not skipped, dated before [day] (the "carried over" group).
   Stream<List<PlannerTask>> watchCarriedOver(LocalDate day);
   Future<String> saveTask(PlannerTask task);
   Future<void> setDone(String id, bool done);
+
+  /// Skips tasks or takes a skip back. A skipped task is not done.
+  Future<void> setSkipped(Iterable<String> ids, bool skipped);
   Future<void> deleteTask(String id);
 
   /// Undoes [deleteTask].
@@ -75,6 +78,13 @@ abstract interface class StudyRepository {
 abstract interface class RankRepository {
   Stream<List<RankSnapshot>> watchSnapshots(LocalDate from, LocalDate to);
   Future<void> putSnapshot(RankSnapshot snapshot);
+}
+
+abstract interface class MeasurementRepository {
+  Stream<List<Measurement>> watchRange(LocalDate from, LocalDate to);
+
+  /// Stores the day's number for a metric; null clears it.
+  Future<void> put(String metric, LocalDate date, double? value);
 }
 
 abstract interface class SettingsRepository {

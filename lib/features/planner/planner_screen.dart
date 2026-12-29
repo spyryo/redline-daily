@@ -25,6 +25,7 @@ import '../habits/habit_providers.dart' show todayProvider, weekStartProvider;
 import 'day_grid.dart';
 import 'planner_providers.dart';
 import 'task_editor.dart';
+import 'task_sheet.dart';
 import 'task_widgets.dart';
 import 'week_view.dart';
 
@@ -247,11 +248,11 @@ class _DayList extends ConsumerWidget {
       child: TaskRow(
         task: x,
         showDate: showDate,
-        onOpen: () => openTaskEditor(context, task: x),
+        onOpen: () => openTask(context, x),
       ),
     );
 
-    if (total == 0 && g.carried.isEmpty) {
+    if (total == 0 && g.carried.isEmpty && g.skipped.isEmpty) {
       return HudEmptyState(
         text: S.noTasks,
         hint: S.noTasksHint,
@@ -295,6 +296,13 @@ class _DayList extends ConsumerWidget {
                   label: S.carriedOver,
                   count: g.carried.length,
                   alarm: true,
+                  action: g.carried.length < 2
+                      ? null
+                      : HudChip(
+                          label: S.skipAll,
+                          onTap: () =>
+                              setTasksSkipped(context, ref, g.carried, true),
+                        ),
                 ),
                 for (final x in g.carried) row(x, showDate: true),
               ],
@@ -308,6 +316,10 @@ class _DayList extends ConsumerWidget {
               if (g.done.isNotEmpty) ...[
                 GroupHeader(label: S.groupDone, count: g.done.length),
                 for (final x in g.done) row(x),
+              ],
+              if (g.skipped.isNotEmpty) ...[
+                GroupHeader(label: S.groupSkipped, count: g.skipped.length),
+                for (final x in g.skipped) row(x),
               ],
             ],
           ),

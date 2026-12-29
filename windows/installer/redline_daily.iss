@@ -4,7 +4,7 @@
 ; Output:                build\installer\RedlineDaily-Setup-<version>.exe
 
 #define AppName "Redline Daily"
-#define AppVersion "2.0.1"
+#define AppVersion "2.1.0"
 #define AppExe "redline_daily.exe"
 #define SrcDir "..\..\build\windows\x64\runner\Release"
 

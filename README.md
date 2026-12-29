@@ -19,8 +19,8 @@ Offline-first habit tracker, daily/weekly planner, attendance tracker, and study
 ## Downloads
 
 Grab the latest builds from the **GitHub Releases** page:
-- **Windows PC Installer:** `RedlineDaily-Setup-2.0.1.exe` (per-user installer, preserves local progress on upgrade)
-- **Android APK:** `RedlineDaily-2.0.1-android.apk` (direct sideload install)
+- **Windows PC Installer:** `RedlineDaily-Setup-2.1.0.exe` (per-user installer, preserves local progress on upgrade)
+- **Android APK:** `RedlineDaily-2.1.0-android.apk` (direct sideload install)
 
 ---
 

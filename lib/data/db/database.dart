@@ -16,6 +16,7 @@ const kSyncedTables = [
   'attendance_days',
   'settings',
   'rank_snapshots',
+  'measurements',
 ];
 
 @DriftDatabase(
@@ -29,6 +30,7 @@ const kSyncedTables = [
     AttendanceDays,
     Settings,
     RankSnapshots,
+    Measurements,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -39,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bump on every schema change and add a step to [migration].
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -54,6 +56,10 @@ class AppDatabase extends _$AppDatabase {
           case 1:
             await m.addColumn(habits, habits.reminderExtra);
             await m.addColumn(tasks, tasks.reminderExtra);
+          case 2:
+            await m.addColumn(habits, habits.endDate);
+            await m.addColumn(tasks, tasks.skipped);
+            await m.createTable(measurements);
           default:
             break;
         }
@@ -65,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   /// WIPE DATA: hard-deletes every habit, entry, task, subject, session,
-  /// target, attendance day and rank snapshot. The settings table (and with
+  /// target, attendance day, rank snapshot and logged number. The settings table (and with
   /// it the device id) is kept; reset settings separately.
   Future<void> wipeUserData() => transaction(() async {
     for (final t in allTables) {

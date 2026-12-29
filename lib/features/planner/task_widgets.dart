@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../../domain/dates.dart';
 import '../../domain/planner_logic.dart';
+import '../../domain/workout.dart';
 import '../../effects/motion_widgets.dart';
 import '../../effects/shake.dart';
 import '../../l10n/strings.dart';
@@ -21,6 +22,7 @@ import '../../widgets/hud_dialog.dart';
 import '../../widgets/hud_icons.dart';
 import '../../widgets/interactive.dart';
 import '../timer/timer_controller.dart';
+import '../workout/workout_page.dart';
 
 /// P1 hot orange, P2 amber, P3 teal (spec 16.4).
 Color priorityColor(HudColors c, int p) => switch (p) {
@@ -46,6 +48,27 @@ Future<void> setTaskDone(
   if (overlay.mounted) showHudToast(overlay, S.taskDone);
 }
 
+/// Skips [tasks] or brings them back. A skip can be undone from the toast.
+Future<void> setTasksSkipped(
+  BuildContext context,
+  WidgetRef ref,
+  List<PlannerTask> tasks,
+  bool skipped,
+) async {
+  final overlay = Overlay.of(context).context;
+  final repo = ref.read(plannerRepositoryProvider);
+  final ids = [for (final t in tasks) t.id!];
+  SoundScope.of(context).play(Sfx.uiClick);
+  await repo.setSkipped(ids, skipped);
+  if (!skipped || !overlay.mounted) return;
+  showHudToast(
+    overlay,
+    S.tasksSkipped(ids.length),
+    actionLabel: S.undo,
+    onAction: () => repo.setSkipped(ids, false),
+  );
+}
+
 /// Moves a task to [date] and optionally a time slot.
 Future<void> moveTask(
   WidgetRef ref,
@@ -67,6 +90,8 @@ Future<void> moveTask(
         priority: task.priority,
         done: task.done,
         doneAtUtc: task.doneAtUtc,
+        // Moved to another day: wanted again.
+        skipped: task.skipped && (date == null || date == task.date),
         subjectId: task.subjectId,
         repeat: task.repeat,
         reminderMinute: task.reminderMinute,
@@ -146,14 +171,16 @@ class TaskRow extends ConsumerWidget {
       if (showDate && task.date != null) task.date!.key.substring(5),
       if (time.isNotEmpty) time,
       'P${task.priority}',
+      if (task.skipped) S.groupSkipped,
     ].join('  ');
+    final workout = !dense && parseWorkout(task.note).isNotEmpty;
 
     return CompletionFlash(
       done: task.done,
       color: c.live,
       child: AnimatedOpacity(
         duration: Motion.fast,
-        opacity: task.done ? 0.55 : 1,
+        opacity: task.open ? 1 : 0.55,
         child: Interactive(
           onTap: onOpen,
           semanticLabel: task.title,
@@ -185,32 +212,6 @@ class TaskRow extends ConsumerWidget {
                         semanticLabel: task.title,
                         onChanged: (v) => setTaskDone(context, ref, task, v),
                       ),
-                    )
-                  else
-                    if (!dense && !task.done)
-                    Center(
-                      child: Interactive(
-                        onTap: () {
-                          SoundScope.of(context).play(Sfx.uiClick);
-                          if (task.subjectId != null) {
-                            ref
-                                .read(timerControllerProvider.notifier)
-                                .selectSubject(task.subjectId);
-                          }
-                          GoRouter.of(context).go('/timer');
-                        },
-                        semanticLabel: '${S.startFocus} ${task.title}',
-                        builder: (context, fs) => SizedBox.square(
-                          dimension: compact ? 44 : 34,
-                          child: Center(
-                            child: HudIcon(
-                              HudIconData.timer,
-                              size: 16,
-                              color: fs.hovered ? c.primaryHot : c.info,
-                            ),
-                          ),
-                        ),
-                      ),
                     ),
                   const SizedBox(width: Sp.s2),
                   Expanded(
@@ -238,11 +239,23 @@ class TaskRow extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (!dense && !task.done)
+                  if (!dense && showDate && task.open)
+                    Center(
+                      child: HudChip(
+                        label: S.skip,
+                        onTap: () =>
+                            setTasksSkipped(context, ref, [task], true),
+                      ),
+                    )
+                  else if (!dense && task.open)
                     Center(
                       child: Interactive(
                         onTap: () {
                           SoundScope.of(context).play(Sfx.uiClick);
+                          if (workout) {
+                            openWorkout(context, ref, task);
+                            return;
+                          }
                           if (task.subjectId != null) {
                             ref
                                 .read(timerControllerProvider.notifier)
@@ -250,12 +263,13 @@ class TaskRow extends ConsumerWidget {
                           }
                           GoRouter.of(context).go('/timer');
                         },
-                        semanticLabel: '${S.startFocus} ${task.title}',
+                        semanticLabel:
+                            '${workout ? S.startWorkout : S.startFocus} ${task.title}',
                         builder: (context, fs) => SizedBox.square(
                           dimension: compact ? 44 : 34,
                           child: Center(
                             child: HudIcon(
-                              HudIconData.timer,
+                              workout ? HudIconData.play : HudIconData.timer,
                               size: 16,
                               color: fs.hovered ? c.primaryHot : c.info,
                             ),
@@ -281,7 +295,11 @@ class GroupHeader extends StatelessWidget {
     required this.label,
     required this.count,
     this.alarm = false,
+    this.action,
   });
+
+  /// At the end of the line.
+  final Widget? action;
   final String label;
   final int count;
   final bool alarm;
@@ -291,20 +309,39 @@ class GroupHeader extends StatelessWidget {
     final c = HudColors.of(context);
     final t = HudType.of(context);
     final col = alarm ? c.primaryHot : c.title;
+    final name = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HudText(label, style: t.label, color: col, glow: GlowLevel.g1),
+        const SizedBox(width: Sp.s2),
+        HudText('[${count.toString().padLeft(2, '0')}]', style: t.caption),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(top: Sp.s3, bottom: Sp.s1),
       child: Row(
         children: [
-          HudText(label, style: t.label, color: col, glow: GlowLevel.g1),
-          const SizedBox(width: Sp.s2),
-          HudText('[${count.toString().padLeft(2, '0')}]', style: t.caption),
-          const SizedBox(width: Sp.s2),
-          Expanded(
-            child: Container(
-              height: Stroke.hairline,
-              color: col.withValues(alpha: 0.4),
+          // Beside a button there is no room for the line on a phone.
+          if (action != null) ...[
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: name,
+              ),
             ),
-          ),
+            const SizedBox(width: Sp.s2),
+            action!,
+          ] else ...[
+            name,
+            const SizedBox(width: Sp.s2),
+            Expanded(
+              child: Container(
+                height: Stroke.hairline,
+                color: col.withValues(alpha: 0.4),
+              ),
+            ),
+          ],
         ],
       ),
     );

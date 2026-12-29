@@ -67,6 +67,7 @@ class StorageOptimizer {
     'exam_targets',
     'attendance_days',
     'rank_snapshots',
+    'measurements',
   ];
 
   Future<int> _measureBytes() async {

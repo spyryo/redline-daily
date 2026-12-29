@@ -201,8 +201,12 @@ class SmoothCurve extends StatefulWidget {
     required this.format,
     this.color,
     this.height = 160,
+    this.min = 0,
     this.max,
   });
+
+  /// Bottom of the chart.
+  final double min;
   final List<double> values;
   final List<String> labels;
   final String Function(double) format;
@@ -283,7 +287,8 @@ class _SmoothCurveState extends State<SmoothCurve>
                     size: Size(box.maxWidth, widget.height),
                     painter: _CurvePainter(
                       widget.values,
-                      math.max(widget.max ?? peak * 1.15, 1),
+                      widget.min,
+                      math.max(widget.max ?? peak * 1.15, widget.min + 1),
                       i,
                       col,
                       c.dim.withValues(alpha: 0.25),
@@ -309,10 +314,10 @@ class _SmoothCurveState extends State<SmoothCurve>
 }
 
 class _CurvePainter extends CustomPainter {
-  _CurvePainter(this.v, this.max, this.at, this.color, this.grid, this.draw)
+  _CurvePainter(this.v, this.min, this.max, this.at, this.color, this.grid, this.draw)
     : super(repaint: draw);
   final List<double> v;
-  final double max;
+  final double min, max;
   final int at;
   final Color color, grid;
   final Animation<double> draw;
@@ -332,7 +337,7 @@ class _CurvePainter extends CustomPainter {
       for (final (i, x) in v.indexed)
         Offset(
           pad + (v.length == 1 ? w : w * i / (v.length - 1)),
-          pad + h * (1 - (x / max).clamp(0.0, 1.0)),
+          pad + h * (1 - ((x - min) / (max - min)).clamp(0.0, 1.0)),
         ),
     ];
     final curve = smoothPath(pts);
@@ -368,5 +373,7 @@ class _CurvePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CurvePainter o) =>
-      o.v != v || o.at != at || o.max != max || o.color != color;
+      o.v != v || o.at != at || o.min != min ||
+      o.max != max ||
+      o.color != color;
 }

@@ -111,6 +111,7 @@ List<HabitView> _views(
           history: HabitHistory(
             rule: rule,
             start: h.startDate,
+            end: h.endDate,
             weekStart: weekStart,
             completed: [
               for (final e in es.values)

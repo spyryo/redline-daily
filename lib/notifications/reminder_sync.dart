@@ -49,7 +49,7 @@ final reminderSyncProvider = Provider<void>((ref) {
             title: t.title,
             date: t.date!,
             minutes: t.reminderMinutes,
-            done: t.done,
+            done: !t.open,
           ),
     ],
     text: const ReminderText(

@@ -36,6 +36,7 @@ class DriftHabitRepository extends _Base implements HabitRepository {
     goalType: GoalType.values.byName(r.goalType),
     goalTarget: r.goalTarget,
     startDate: LocalDate.parse(r.startDate),
+    endDate: r.endDate == null ? null : LocalDate.parse(r.endDate!),
     archived: r.archived,
     reminderMinute: r.reminderMinute,
     extraReminders: decodeMinutes(r.reminderExtra),
@@ -95,6 +96,7 @@ class DriftHabitRepository extends _Base implements HabitRepository {
             goalType: h.goalType.name,
             goalTarget: Value(h.goalTarget),
             startDate: h.startDate.key,
+            endDate: Value(h.endDate?.key),
             archived: Value(h.archived),
             reminderMinute: Value(h.reminderMinute),
             reminderExtra: Value(encodeMinutes(h.extraReminders)),
@@ -256,6 +258,7 @@ class DriftPlannerRepository extends _Base implements PlannerRepository {
     priority: r.priority,
     done: r.done,
     doneAtUtc: r.doneAtUtc,
+    skipped: r.skipped,
     subjectId: r.subjectId,
     repeat: r.repeat,
     reminderMinute: r.reminderMinute,
@@ -289,6 +292,7 @@ class DriftPlannerRepository extends _Base implements PlannerRepository {
               (t) =>
                   t.deletedAt.isNull() &
                   t.done.equals(false) &
+                  t.skipped.equals(false) &
                   t.localDate.isSmallerThanValue(day.key),
             )
             ..orderBy(_order))
@@ -320,6 +324,7 @@ class DriftPlannerRepository extends _Base implements PlannerRepository {
             priority: Value(task.priority),
             done: Value(task.done),
             doneAtUtc: Value(task.doneAtUtc),
+            skipped: Value(task.skipped),
             subjectId: Value(task.subjectId),
             repeat: Value(task.repeat),
             reminderMinute: Value(task.reminderMinute),
@@ -337,11 +342,24 @@ class DriftPlannerRepository extends _Base implements PlannerRepository {
       TasksCompanion(
         done: Value(done),
         doneAtUtc: Value(done ? t : null),
+        skipped: const Value(false),
         updatedAt: Value(t),
         deviceId: Value(deviceId),
       ),
     );
   }
+
+  @override
+  Future<void> setSkipped(Iterable<String> ids, bool skipped) =>
+      (db.update(db.tasks)..where((x) => x.id.isIn(ids))).write(
+        TasksCompanion(
+          skipped: Value(skipped),
+          done: const Value(false),
+          doneAtUtc: const Value(null),
+          updatedAt: Value(now),
+          deviceId: Value(deviceId),
+        ),
+      );
 
   @override
   Future<void> restoreTask(String id) {
@@ -736,3 +754,56 @@ String? encodeMinutes(List<int> m) => m.isEmpty ? null : m.join(',');
 List<int> decodeMinutes(String? s) => s == null || s.isEmpty
     ? const []
     : [for (final p in s.split(',')) ?int.tryParse(p.trim())];
+
+// ---------------------------------------------------------------- Numbers ---
+
+class DriftMeasurementRepository extends _Base
+    implements MeasurementRepository {
+  DriftMeasurementRepository(super.db, super.clock, super.deviceId);
+
+  @override
+  Stream<List<Measurement>> watchRange(LocalDate from, LocalDate to) =>
+      (db.select(db.measurements)
+            ..where(
+              (m) =>
+                  m.deletedAt.isNull() &
+                  m.localDate.isBetweenValues(from.key, to.key),
+            )
+            ..orderBy([(m) => OrderingTerm(expression: m.localDate)]))
+          .watch()
+          .map(
+            (rows) => [
+              for (final r in rows)
+                Measurement(
+                  metric: r.metric,
+                  date: LocalDate.parse(r.localDate),
+                  value: r.value,
+                ),
+            ],
+          );
+
+  @override
+  Future<void> put(String metric, LocalDate date, double? value) async {
+    final t = now;
+    final existing =
+        await (db.select(db.measurements)..where(
+              (m) => m.metric.equals(metric) & m.localDate.equals(date.key),
+            ))
+            .getSingleOrNull();
+    if (existing == null && value == null) return;
+    await db
+        .into(db.measurements)
+        .insertOnConflictUpdate(
+          MeasurementsCompanion.insert(
+            id: existing?.id ?? newId(),
+            createdAt: existing?.createdAt ?? t,
+            updatedAt: t,
+            deletedAt: Value(value == null ? t : null),
+            deviceId: deviceId,
+            metric: metric,
+            localDate: date.key,
+            value: value ?? existing!.value,
+          ),
+        );
+  }
+}

@@ -86,14 +86,17 @@ List<PlacedBlock> layoutBlocks(Iterable<PlannerTask> tasks) {
   return out;
 }
 
-/// The three groups of the day list (spec 16.4).
+/// The groups of the day list (spec 16.4).
 class DayGroups {
-  const DayGroups(this.carried, this.open, this.done);
+  const DayGroups(this.carried, this.open, this.done, this.skipped);
 
   /// Unfinished tasks from earlier days; only shown when viewing today.
   final List<PlannerTask> carried;
   final List<PlannerTask> open;
   final List<PlannerTask> done;
+
+  /// Kept in sight so a skip can be taken back, but counted nowhere.
+  final List<PlannerTask> skipped;
 }
 
 int _byTimeThenPriority(PlannerTask a, PlannerTask b) {
@@ -109,7 +112,7 @@ DayGroups groupDay({
   required LocalDate day,
   required LocalDate today,
 }) {
-  final open = dayTasks.where((t) => !t.done).toList()
+  final open = dayTasks.where((t) => t.open).toList()
     ..sort(_byTimeThenPriority);
   final done = dayTasks.where((t) => t.done).toList()
     ..sort((a, b) => (a.doneAtUtc ?? 0) - (b.doneAtUtc ?? 0));
@@ -119,12 +122,15 @@ DayGroups groupDay({
           return c != 0 ? c : a.priority - b.priority;
         }))
       : <PlannerTask>[];
-  return DayGroups(carried, open, done);
+  final skipped = dayTasks.where((t) => t.skipped).toList()
+    ..sort(_byTimeThenPriority);
+  return DayGroups(carried, open, done, skipped);
 }
 
-/// Completion of a day's tasks, 0..1, or null when there are none.
+/// Completion of a day's tasks, 0..1, or null when there are none. Skipped
+/// tasks do not count either way.
 double? dayCompletion(Iterable<PlannerTask> tasks) {
-  final l = tasks.toList();
+  final l = tasks.where((t) => !t.skipped).toList();
   if (l.isEmpty) return null;
   return l.where((t) => t.done).length / l.length;
 }

@@ -31,6 +31,7 @@ import '../../widgets/interactive.dart';
 import '../../widgets/smooth_charts.dart';
 import '../attendance/attendance_screen.dart'
     show allAttendanceProvider, statusColor, statusLabel;
+import '../body/check_in.dart';
 import '../habits/habit_providers.dart';
 import '../habits/habit_row.dart';
 import '../stats/stats_providers.dart';
@@ -50,6 +51,7 @@ class DashboardScreen extends ConsumerWidget {
     if (today == null) return const Center(child: HudLoading(text: S.loading));
 
     final rank = _RankPanel(today: today);
+    final strip = CheckInStrip(today: today);
     const habits = _TodayPanel();
     final focus = _FocusPanel(today: today);
     final week = _WeekPanel(today: today);
@@ -65,8 +67,8 @@ class DashboardScreen extends ConsumerWidget {
       ),
     );
     final rows = compact
-        ? [rank, habits, focus, week]
-        : [row(5, rank, 6, habits), row(4, focus, 7, week)];
+        ? [rank, strip, habits, focus, week]
+        : [row(5, rank, 6, habits), strip, row(4, focus, 7, week)];
     return ListView(
       key: const PageStorageKey('dash'),
       padding: EdgeInsets.all(

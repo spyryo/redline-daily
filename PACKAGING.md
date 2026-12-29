@@ -1,6 +1,6 @@
 # Packaging REDLINE DAILY
 
-Version lives in `pubspec.yaml` (`version: 2.0.1+4`, name + build number) and
+Version lives in `pubspec.yaml` (`version: 2.1.0+5`, name + build number) and
 the HUD label in `lib/l10n/strings.dart` (`S.version`). Bump both together;
 the build number must go up for every Play Store upload.
 
@@ -47,7 +47,7 @@ the folder, never the exe alone.
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" windows\installer\redline_daily.iss
 ```
 
-Output: `build\installer\RedlineDaily-Setup-2.0.1.exe`. Per-user install
+Output: `build\installer\RedlineDaily-Setup-2.1.0.exe`. Per-user install
 (no admin prompt), Start-menu shortcut, optional desktop shortcut, uninstaller.
 Update `AppVersion` in the `.iss` when you bump the version. Keep `AppId`
 unchanged forever, or upgrades install side by side.
@@ -55,7 +55,7 @@ unchanged forever, or upgrades install side by side.
 ### Portable zip (no installer)
 
 ```powershell
-Compress-Archive build\windows\x64\runner\Release\* build\RedlineDaily-2.0.1-win64.zip -Force
+Compress-Archive build\windows\x64\runner\Release\* build\RedlineDaily-2.1.0-win64.zip -Force
 ```
 
 ### Windows notes

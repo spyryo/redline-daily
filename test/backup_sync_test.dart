@@ -81,7 +81,7 @@ void main() {
       await seed();
       final m = jsonDecode(await BackupService(a, clock).exportJson()) as Map;
       expect(m['format'], 'redline-daily');
-      expect(m['schemaVersion'], 2);
+      expect(m['schemaVersion'], 3);
       final tables = m['tables'] as Map;
       expect((tables['habits'] as List), hasLength(2));
       expect(

@@ -764,9 +764,18 @@ class HudTextField extends StatefulWidget {
     this.focusNode,
     this.maxLength,
     this.enabled = true,
+    this.lines = 1,
+    this.number = false,
   });
 
+  /// Above the box; empty leaves it out.
   final String label;
+
+  /// More than one: that many lines tall, growing with the text.
+  final int lines;
+
+  /// Centred, with the number keyboard.
+  final bool number;
   final ValueChanged<String>? onSubmitted;
   final int? maxLength;
 
@@ -822,8 +831,10 @@ class _HudTextFieldState extends State<HudTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        HudText(widget.label, style: t.label),
-        const SizedBox(height: Sp.s1),
+        if (widget.label.isNotEmpty) ...[
+          HudText(widget.label, style: t.label),
+          const SizedBox(height: Sp.s1),
+        ],
         MouseRegion(
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
@@ -857,6 +868,16 @@ class _HudTextFieldState extends State<HudTextField> {
                     controller: _ctl,
                     focusNode: _focus,
                     readOnly: !widget.enabled,
+                    maxLines: widget.lines > 1 ? null : 1,
+                    minLines: widget.lines > 1 ? widget.lines : null,
+                    keyboardType: widget.lines > 1
+                        ? TextInputType.multiline
+                        : widget.number
+                        ? const TextInputType.numberWithOptions(decimal: true)
+                        : null,
+                    textAlign: widget.number
+                        ? TextAlign.center
+                        : TextAlign.start,
                     inputFormatters: [
                       if (widget.maxLength != null)
                         LengthLimitingTextInputFormatter(widget.maxLength),

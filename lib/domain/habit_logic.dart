@@ -44,25 +44,43 @@ class HabitHistory {
     required this.rule,
     required this.start,
     required Iterable<LocalDate> completed,
+    this.end,
     this.weekStart = DateTime.monday,
   }) : completed = completed.toSet();
 
   final RepeatRule rule;
   final LocalDate start;
+
+  /// Last day it is due, or null for no end.
+  final LocalDate? end;
   final Set<LocalDate> completed;
   final int weekStart;
 
   bool _done(LocalDate d) => completed.contains(d);
 
+  /// Inside the habit's life, first and last day included.
+  bool isLive(LocalDate d) =>
+      !d.isBefore(start) && (end == null || !d.isAfter(end!));
+
+  /// Due on [d] by the calendar. Always false for quota rules.
+  bool isDueOn(LocalDate d) => isLive(d) && rule.isDueOn(d);
+
+  /// The last day that can count when looking back from [today].
+  LocalDate lastLive(LocalDate today) =>
+      end != null && end!.isBefore(today) ? end! : today;
+
   int _doneIn(Period p) =>
       completed.where((d) => p.contains(d) && !d.isBefore(start)).length;
 
-  /// The quota for a period, scaled down if the habit started mid-period.
+  /// The quota for a period, scaled down if the habit started or ended
+  /// inside it.
   int _quotaFor(Period p) {
     final q = quotaOf(rule);
-    if (!start.isAfter(p.start)) return q;
+    final lo = start.isAfter(p.start) ? start : p.start;
+    final hi = lastLive(p.end);
     final total = p.end.daysSince(p.start) + 1;
-    final live = p.end.daysSince(start) + 1;
+    final live = hi.daysSince(lo) + 1;
+    if (live >= total) return q;
     return (q * live / total).ceil().clamp(1, q);
   }
 
@@ -70,8 +88,8 @@ class HabitHistory {
 
   /// Due today, i.e. should appear on the TODAY list.
   bool isDueToday(LocalDate today) {
-    if (today.isBefore(start)) return false;
-    if (!rule.isQuota) return rule.isDueOn(today);
+    if (!isLive(today)) return false;
+    if (!rule.isQuota) return isDueOn(today);
     // Quota rules: show until the period's quota is met, and keep showing
     // on a day it was ticked so it can be unticked.
     final p = periodOf(rule, today, weekStart);
@@ -87,9 +105,9 @@ class HabitHistory {
     // Current: walk back over due days. Today pending does not break it.
     var current = 0;
     var d = today;
-    if (rule.isDueOn(d) && !_done(d)) d = d.addDays(-1);
+    if (isDueOn(d) && !_done(d)) d = d.addDays(-1);
     while (!d.isBefore(start)) {
-      if (rule.isDueOn(d)) {
+      if (isDueOn(d)) {
         if (!_done(d)) break;
         current++;
       }
@@ -98,7 +116,7 @@ class HabitHistory {
     // Best: walk forward from the start.
     var best = 0, run = 0;
     for (var x = start; !x.isAfter(today); x = x.addDays(1)) {
-      if (!rule.isDueOn(x)) continue;
+      if (!isDueOn(x)) continue;
       if (_done(x)) {
         run++;
         if (run > best) best = run;
@@ -111,10 +129,14 @@ class HabitHistory {
 
   StreakInfo _periodStreak(LocalDate today) {
     final unit = rule is MonthlyCount ? 'M' : 'W';
-    var p = periodOf(rule, today, weekStart);
+    final last = lastLive(today);
+    var p = periodOf(rule, last, weekStart);
     var current = 0;
-    if (_periodMet(p)) current++;
-    p = p.previous(rule, weekStart);
+    // The open period may still be met; one that ended may not.
+    if (_periodMet(p) || p.contains(today)) {
+      if (_periodMet(p)) current++;
+      p = p.previous(rule, weekStart);
+    }
     while (!p.end.isBefore(start)) {
       if (!_periodMet(p)) break;
       current++;
@@ -122,12 +144,12 @@ class HabitHistory {
     }
     var best = 0, run = 0;
     var q = periodOf(rule, start, weekStart);
-    final now = periodOf(rule, today, weekStart);
+    final now = periodOf(rule, last, weekStart);
     while (!q.start.isAfter(now.start)) {
       if (_periodMet(q)) {
         run++;
         if (run > best) best = run;
-      } else if (q.start != now.start) {
+      } else if (!q.contains(today)) {
         run = 0;
       }
       q = periodOf(rule, q.end.addDays(1), weekStart);
@@ -140,11 +162,12 @@ class HabitHistory {
   double? completionRate(LocalDate today, int days) {
     final from = today.addDays(-(days - 1));
     final lo = from.isBefore(start) ? start : from;
-    if (lo.isAfter(today)) return null;
+    final hi = lastLive(today);
+    if (lo.isAfter(hi)) return null;
     if (!rule.isQuota) {
       var due = 0, done = 0;
-      for (var d = lo; !d.isAfter(today); d = d.addDays(1)) {
-        if (!rule.isDueOn(d)) continue;
+      for (var d = lo; !d.isAfter(hi); d = d.addDays(1)) {
+        if (!isDueOn(d)) continue;
         if (d == today && !_done(d)) continue;
         due++;
         if (_done(d)) done++;
@@ -153,9 +176,9 @@ class HabitHistory {
     }
     var periods = 0, met = 0;
     var p = periodOf(rule, lo, weekStart);
-    final now = periodOf(rule, today, weekStart);
+    final now = periodOf(rule, hi, weekStart);
     while (!p.start.isAfter(now.start)) {
-      final isCurrent = p.start == now.start;
+      final isCurrent = p.contains(today);
       final ok = _periodMet(p);
       if (!isCurrent || ok) {
         periods++;

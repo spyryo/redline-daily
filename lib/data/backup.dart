@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../domain/dates.dart';
 import 'db/database.dart';
 import 'drift_repositories.dart' show kLocalSettingPrefix;
+import 'plan_imports.dart';
 import 'sync.dart';
 
 /// Thrown for files that are not a REDLINE DAILY export, or that come from
@@ -37,6 +38,7 @@ class BackupService {
     'habit_entries': ['habit_id', 'local_date'],
     'attendance_days': ['local_date'],
     'rank_snapshots': ['local_date'],
+    'measurements': ['metric', 'local_date'],
   };
 
   Future<Map<String, Object?>> exportMap() async {
@@ -64,7 +66,9 @@ class BackupService {
   /// Minified JSON for compact cloud sync (no whitespace).
   Future<String> exportCompactJson() async => jsonEncode(await exportMap());
 
-  Future<ImportResult> importJson(String json) async {
+  /// [byUser]: a file the user picked, not a sync. If it is a plan that was
+  /// removed here before, picking it again brings the plan back.
+  Future<ImportResult> importJson(String json, {bool byUser = false}) async {
     final Object? decoded;
     try {
       decoded = jsonDecode(json);
@@ -81,6 +85,9 @@ class BackupService {
     final tables = decoded['tables'];
     if (tables is! Map) throw BackupFormatException('NO TABLES');
 
+    final revive = byUser && await PlanImports(db, clock).isRemoved(tables);
+    final label = byUser ? PlanImports.stampFor(decoded) : null;
+    final now = clock.nowUtcMs();
     var inserted = 0, updated = 0, skipped = 0;
     await db.transaction(() async {
       for (final t in kSyncedTables) {
@@ -103,6 +110,12 @@ class BackupService {
             continue;
           }
           final local = await _findLocal(t, row);
+          final gone =
+              revive &&
+              row['deleted_at'] == null &&
+              local?['deleted_at'] != null;
+          if (gone) row['updated_at'] = now;
+          if (label != null) row['device_id'] = label;
           final incoming = RecordVersion(
             updatedAt: row['updated_at'] as int,
             deletedAt: row['deleted_at'] as int?,
@@ -113,12 +126,16 @@ class BackupService {
                   updatedAt: local['updated_at'] as int,
                   deletedAt: local['deleted_at'] as int?,
                 );
-          if (!incomingWins(localV, incoming)) {
+          if (!gone && !incomingWins(localV, incoming)) {
             skipped++;
             continue;
           }
           // REPLACE also removes a local row that shares the natural key
           // under a different id, which is exactly the merge we want.
+          // Columns the sender's older version does not have keep their value.
+          for (final k in cols) {
+            if (local != null && !row.containsKey(k)) row[k] = local[k];
+          }
           final keys = row.keys.toList();
           await db.customInsert(
             'INSERT OR REPLACE INTO $t (${keys.join(', ')}) '
@@ -144,7 +161,7 @@ class BackupService {
   ) async {
     final byId = await db
         .customSelect(
-          'SELECT updated_at, deleted_at FROM $t WHERE id = ?',
+          'SELECT * FROM $t WHERE id = ?',
           variables: [Variable.withString(row['id'] as String)],
         )
         .getSingleOrNull();
@@ -153,7 +170,7 @@ class BackupService {
     if (nk == null || nk.any((k) => row[k] == null)) return null;
     final byKey = await db
         .customSelect(
-          'SELECT updated_at, deleted_at FROM $t WHERE '
+          'SELECT * FROM $t WHERE '
           '${nk.map((k) => '$k = ?').join(' AND ')}',
           variables: [for (final k in nk) _variable(row[k])],
         )

@@ -19,6 +19,7 @@ import '../../widgets/hud_button.dart';
 import '../../widgets/hud_controls.dart';
 import '../../widgets/hud_dialog.dart';
 import '../../widgets/hud_panel.dart';
+import 'plans_panel.dart';
 
 const _jsonGroup = XTypeGroup(
   label: S.jsonFiles,
@@ -78,10 +79,14 @@ class _DataPanelState extends ConsumerState<DataPanel> {
     try {
       final file = await openFile(acceptedTypeGroups: const [_jsonGroup]);
       if (file == null) return;
-      final r = await backup.importJson(await file.readAsString());
+      final r = await backup.importJson(
+        await file.readAsString(),
+        byUser: true,
+      );
       await _refreshStats();
       if (context.mounted) {
         showHudToast(context, S.importDone(r.inserted, r.updated, r.skipped));
+        if (r.inserted + r.updated > 0) await offerPlanEnd(context, ref);
       }
     } on BackupFormatException catch (e) {
       if (context.mounted) {
@@ -158,6 +163,7 @@ class _DataPanelState extends ConsumerState<DataPanel> {
               ),
             ],
           ),
+          const PlansSection(),
         ],
       ),
     );

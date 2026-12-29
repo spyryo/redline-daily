@@ -61,6 +61,13 @@ bool FlutterWindow::OnCreate() {
     } else if (call.method_name() == "drag") {
       ::PostMessage(GetHandle(), kStartDrag, 0, 0);
       result->Success();
+    } else if (call.method_name() == "keepAwake") {
+      // Lasts until it is turned off again or the app closes.
+      const auto* on = std::get_if<bool>(call.arguments());
+      ::SetThreadExecutionState(
+          on && *on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
+                    : ES_CONTINUOUS);
+      result->Success();
     } else {
       result->NotImplemented();
     }
